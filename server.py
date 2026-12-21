@@ -147,9 +147,10 @@ def run_skill(rel_script, args, timeout=35):
 
 
 def fetch_intraday_candles(symbol):
-    """Fetch latest regular-session 5m candles from Yahoo Finance for chart rendering."""
+    """Fetch latest 5m candles from Yahoo Finance for chart rendering (NYSE hours for stocks, latest 78 bars for 24h assets)."""
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=5m"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    is_24h = symbol.endswith("-USD") or symbol.endswith("=F")
     try:
         with urllib.request.urlopen(req, timeout=12) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
@@ -157,31 +158,41 @@ def fetch_intraday_candles(symbol):
         ts_list = res.get("timestamp") or []
         q = res["indicators"]["quote"][0]
         opens, highs, lows, closes, vols = q["open"], q["high"], q["low"], q["close"], q["volume"]
+        all_bars = []
         by_day = {}
         for ts, o, h, l, c, v in zip(ts_list, opens, highs, lows, closes, vols):
             if None in (o, h, l, c):
                 continue
             dt = datetime.fromtimestamp(ts, tz=NY)
-            hm = dt.hour * 60 + dt.minute
-            if hm < 9 * 60 + 30 or hm >= 16 * 60:
-                continue
-            day = dt.strftime("%Y-%m-%d")
-            by_day.setdefault(day, []).append({
+            bar = {
                 "t": dt.strftime("%H:%M"),
+                "d": dt.strftime("%Y-%m-%d"),
                 "o": round(float(o), 2),
                 "h": round(float(h), 2),
                 "l": round(float(l), 2),
                 "c": round(float(c), 2),
                 "v": int(v or 0),
-            })
-        if not by_day:
-            return {"ok": False, "session_date": None, "bars": [], "meta": {}}
-        last_day = sorted(by_day.keys())[-1]
+            }
+            all_bars.append(bar)
+            hm = dt.hour * 60 + dt.minute
+            if 9 * 60 + 30 <= hm < 16 * 60:
+                by_day.setdefault(bar["d"], []).append(bar)
         meta = res.get("meta", {})
+        if is_24h and all_bars:
+            chosen = all_bars[-78:]
+            last_day = chosen[-1]["d"]
+        elif by_day:
+            last_day = sorted(by_day.keys())[-1]
+            chosen = by_day[last_day]
+        elif all_bars:
+            chosen = all_bars[-78:]
+            last_day = chosen[-1]["d"]
+        else:
+            return {"ok": False, "session_date": None, "bars": [], "meta": {}}
         return {
             "ok": True,
             "session_date": last_day,
-            "bars": by_day[last_day],
+            "bars": chosen,
             "meta": {
                 "symbol": meta.get("symbol", symbol),
                 "currency": meta.get("currency", "USD"),
