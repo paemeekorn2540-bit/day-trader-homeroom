@@ -669,13 +669,29 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
   <h2>ผลสแกนทั้งตลาดล่าสุด</h2>
   <p class="lead" id="scanlead"></p>
   <div class="panels" style="grid-template-columns:minmax(0,4fr) minmax(0,8fr)">
-    <div class="panel glass"><h3>เจอแต่ละรูปแบบกี่ตัว</h3><div class="bars" id="scancount"></div></div>
     <div class="panel glass">
-      <h3>40 ตัวที่ซื้อขายกันมากที่สุด (คลิกเพื่อวิเคราะห์ 11 สกิล)</h3>
+      <h3>เจอแต่ละรูปแบบกี่ตัว <span style="font-size:12px;color:var(--dim);font-weight:400">(คลิกแถบเพื่อกรอง)</span></h3>
+      <div class="bars" id="scancount"></div>
+    </div>
+    <div class="panel glass">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <h3 style="margin:0">40 ตัวที่ซื้อขายกันมากที่สุด <span id="scan-showing" style="font-size:12.5px;color:var(--cy);font-weight:600"></span></h3>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input id="scan-q" type="search" placeholder="กรองชื่อหุ้น..." style="min-height:32px;padding:4px 10px;border-radius:10px;border:1px solid var(--bd);background:rgba(255,255,255,.04);color:var(--ink);font-size:13px;width:130px">
+          <select id="scan-sort" style="min-height:32px;padding:4px 10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg2,#0b1322);color:var(--ink);font-size:12.5px">
+            <option value="vol">เรียง: สภาพคล่องสูงสุด</option>
+            <option value="rsi_asc">เรียง: RSI ต่ำ → สูง</option>
+            <option value="rsi_desc">เรียง: RSI สูง → ต่ำ</option>
+            <option value="price_desc">เรียง: ราคาสูง → ต่ำ</option>
+          </select>
+        </div>
+      </div>
+      <div id="scan-pat-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px"></div>
+      <div id="scan-rsi-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px"></div>
       <div class="scroll"><table class="tbl" id="scantbl"><thead><tr><th>หุ้น</th><th class="numcol">ราคา</th><th class="numcol">RSI</th><th>รูปแบบ</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
-  <p class="note">รันจาก /trader-scanner ใน repo ตามโค้ดเดิม · ผลสแกนคือรายชื่อกราฟที่เข้ากฎ ไม่ใช่คำแนะนำซื้อขาย</p>
+  <p class="note">รันจาก /trader-scanner ใน repo ตามโค้ดเดิม · คลิกที่แถวหุ้นหรือปุ่ม "ดู 11 สกิล →" เพื่อเปิดวิเคราะห์ทันที · ไม่ใช่คำแนะนำซื้อขาย</p>
 </div></section>
 
 <!-- 8-Step Flow Reference -->
@@ -816,13 +832,62 @@ const SN={breakout_20d:'ทะลุจุดสูงสุด 20 วัน',re
 
 document.getElementById('scanlead').textContent=`${SCAN.asof} · ${SCAN.ran} · สแกน ${SCAN.scanned.toLocaleString('en-US')} กราฟที่ผ่านเกณฑ์สภาพคล่อง จากทั้งหมด ${SCAN.universe.toLocaleString('en-US')} ตัว เจอ ${SCAN.total} ตัวที่เข้ารูปแบบ`;
 {
+  let scanPat='';
+  let scanRsi='';
+  let scanQ='';
+  let scanSort='vol';
   const mx=Math.max(...SCAN.counts.map(c=>c[1]),1);
-  document.getElementById('scancount').innerHTML=SCAN.counts.map(c=>`<div class="bar" style="--c:var(--cy);grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em"><span>${esc(SN[c[0]]||c[0])}</span><i style="width:${c[1]/mx*100}%"></i><span>${c[1]}</span></div>`).join('');
+  const patDefs=[['','ทั้งหมด (40)'],['breakout_20d','ทะลุ 20 วัน'],['reclaim_ma20','กลับเหนือ MA20'],['bull_flag','ธงขาขึ้น'],['oversold','RSI < 30']];
+  const rsiDefs=[['','RSI ทั้งหมด'],['mid','RSI สวย (45–65)'],['low','RSI < 35'],['high','RSI > 65']];
+
+  function drawScanBars(){
+    document.getElementById('scancount').innerHTML=SCAN.counts.map(c=>{
+      const act=scanPat===c[0];
+      return `<div class="bar" role="button" tabindex="0" data-pat="${esc(c[0])}" title="คลิกเพื่อกรอง ${esc(SN[c[0]]||c[0])}" style="--c:${act?'var(--li)':'var(--cy)'};grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;cursor:pointer;padding:6px 8px;border-radius:10px;border:1px solid ${act?'var(--li)':'transparent'};background:${act?'rgba(107,230,176,.10)':'transparent'};transition:.15s"><span>${esc(SN[c[0]]||c[0])}</span><i style="width:${c[1]/mx*100}%"></i><span>${c[1]}</span></div>`;
+    }).join('');
+  }
+  function drawScanChips(){
+    document.getElementById('scan-pat-chips').innerHTML=patDefs.map(p=>`<button type="button" class="chip" data-pat="${p[0]}" aria-pressed="${scanPat===p[0]}">${p[1]}</button>`).join('');
+    document.getElementById('scan-rsi-chips').innerHTML=rsiDefs.map(r=>`<button type="button" class="chip" data-rsi="${r[0]}" aria-pressed="${scanRsi===r[0]}">${r[1]}</button>`).join('');
+  }
+  function drawScanTable(){
+    let rows=SCAN.hits.filter(h=>{
+      if(scanPat&&!h[3].includes(scanPat))return false;
+      if(scanRsi==='mid'&&(h[2]<45||h[2]>65))return false;
+      if(scanRsi==='low'&&h[2]>=35)return false;
+      if(scanRsi==='high'&&h[2]<=65)return false;
+      if(scanQ&&!h[0].toUpperCase().includes(scanQ))return false;
+      return true;
+    });
+    if(scanSort==='rsi_asc')rows=[...rows].sort((a,b)=>a[2]-b[2]);
+    else if(scanSort==='rsi_desc')rows=[...rows].sort((a,b)=>b[2]-a[2]);
+    else if(scanSort==='price_desc')rows=[...rows].sort((a,b)=>b[1]-a[1]);
+    document.getElementById('scan-showing').textContent=`· แสดง ${rows.length}/${SCAN.hits.length} ตัว`;
+    document.querySelector('#scantbl tbody').innerHTML=rows.length?rows.map(h=>`<tr data-open-sym="${esc(h[0])}" style="cursor:pointer"><td><b>${esc(h[0])}</b></td><td class="numcol">${fmtNum(h[1])}</td><td class="numcol">${h[2]}</td><td>${h[3].map(x=>esc(SN[x]||x)).join(', ')}</td><td class="numcol"><button class="btn-ghost" type="button" data-open-sym="${esc(h[0])}" style="min-height:32px;padding:0 10px;font-size:12.5px">ดู 11 สกิล →</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:18px">ไม่มีหุ้นใน 40 ตัวที่ตรงเงื่อนไขนี้ ลองเปลี่ยนตัวกรองครับ</td></tr>';
+  }
+  function renderScan(){drawScanBars();drawScanChips();drawScanTable();}
+  document.getElementById('scancount').addEventListener('click',e=>{
+    const b=e.target.closest('[data-pat]');if(!b)return;
+    scanPat=scanPat===b.dataset.pat?'':b.dataset.pat;
+    renderScan();
+  });
+  document.getElementById('scan-pat-chips').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    scanPat=b.dataset.pat;
+    renderScan();
+  });
+  document.getElementById('scan-rsi-chips').addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    scanRsi=b.dataset.rsi;
+    renderScan();
+  });
+  document.getElementById('scan-q').addEventListener('input',e=>{scanQ=e.target.value.trim().toUpperCase();drawScanTable();});
+  document.getElementById('scan-sort').addEventListener('change',e=>{scanSort=e.target.value;drawScanTable();});
+  document.getElementById('scantbl').addEventListener('click',e=>{
+    const b=e.target.closest('[data-open-sym]');if(b)openTicker(b.dataset.openSym);
+  });
+  renderScan();
 }
-document.querySelector('#scantbl tbody').innerHTML=SCAN.hits.map(h=>`<tr><td><b>${esc(h[0])}</b></td><td class="numcol">${fmtNum(h[1])}</td><td class="numcol">${h[2]}</td><td>${h[3].map(x=>esc(SN[x]||x)).join(', ')}</td><td class="numcol"><button class="btn-ghost" type="button" data-open-sym="${esc(h[0])}" style="min-height:32px;padding:0 10px;font-size:12.5px">ดู 11 สกิล →</button></td></tr>`).join('');
-document.getElementById('scantbl').addEventListener('click',e=>{
-  const b=e.target.closest('[data-open-sym]');if(b)openTicker(b.dataset.openSym);
-});
 
 /* Home feed */
 alerts.splice(0,0,['stocks','i','02:32','สแกนหุ้นสหรัฐเสร็จ เจอ '+SCAN.total+' ตัวเข้ารูปแบบ','ข้อมูลจริงจาก /trader-scanner · ปิดตลาด 18 ธ.ค.']);
