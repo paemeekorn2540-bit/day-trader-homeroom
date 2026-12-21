@@ -309,6 +309,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
   padding:6px 10px;border-radius:9px;background:rgba(2,12,17,.88);border:1px solid var(--line2);
   font:12px/1.4 var(--mono);color:var(--ink);backdrop-filter:blur(10px);display:none;
 }
+.tm-hero{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 10px;
+}
+.tm-stat{
+  padding:10px 12px;border-radius:12px;background:var(--bg3);
+  border:1px solid color-mix(in srgb,var(--tc,var(--line)) 45%,transparent);
+  box-shadow:0 0 22px -12px color-mix(in srgb,var(--tc,transparent) 65%,transparent);
+}
+.tm-stat small{display:block;font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.03em}
+.tm-stat strong{display:block;font:800 26px/1.1 var(--mono);color:var(--tc,var(--ink));margin-top:3px}
+.tm-verdict-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-bottom:8px;
+}
+.tm-bigbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--bg3);border:1px solid var(--line2);margin-bottom:10px}
+.tm-bigbar i{display:block;height:100%}
 
 /* 11-skill results grid */
 .skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:14px;margin-top:16px}
@@ -629,6 +645,7 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
     </figure>
     <figure class="chartbox glass" style="margin:0">
       <header><strong id="tm-title">Time Machine · จำลอง 10,000 รอบ</strong><span id="tm-sub">ช่วงเปอร์เซ็นไทล์ p10 / p25 / p50 / p75 / p90</span></header>
+      <div id="tm-hud"></div>
       <svg id="tmcv" role="img" aria-label="กราฟช่วงความน่าจะเป็น Time Machine 10,000 รอบ"></svg>
       <p class="note" id="tm-note">สร้างจากแท่ง 5 นาทีจริงย้อนหลัง 60 วันของหุ้นตัวนี้ ไม่ใช่คำทำนาย</p>
     </figure>
@@ -1240,12 +1257,39 @@ function renderAnalysis(d){
   const ex0=S.exit?.data,sz0=S.budget?.data?.sizing,mc0=S.timemachine?.data?.mc;
   const pT0=mc0?.p_target!=null?+(mc0.p_target*100).toFixed(1):null;
   const pS0=mc0?.p_stop!=null?+(mc0.p_stop*100).toFixed(1):null;
+  const pC0=mc0?.p_neither!=null?+(mc0.p_neither*100).toFixed(1):(pT0!=null&&pS0!=null?+(100-pT0-pS0).toFixed(1):null);
   document.getElementById('kpi-deck').innerHTML=`
     <div class="kpi" style="--kc:var(--cy)"><small>ORB Entry</small><strong>${fmtUSD(ex0?.entry)}</strong><span>${esc(ex0?.entry_time||d.plan_mode)}</span></div>
     <div class="kpi" style="--kc:var(--co)"><small>Stop-Loss</small><strong style="color:var(--co)">${fmtUSD(ex0?.stop)}</strong><span>เสี่ยง ${fmtUSD(ex0?.risk_per_share)}/หุ้น</span></div>
     <div class="kpi" style="--kc:var(--li)"><small>Target (${esc(ex0?.reward_risk!=null?ex0.reward_risk+'R':'1R')})</small><strong style="color:var(--li)">${fmtUSD(ex0?.target)}</strong><span>ปิดก่อน ${esc(ex0?.flat_by||'15:55')} ET</span></div>
     <div class="kpi" style="--kc:var(--cy2)"><small>Position Size</small><strong>${sz0?.qty!=null?sz0.qty+' หุ้น':'—'}</strong><span>${fmtUSD(sz0?.cost)} · Max Loss ${fmtUSD(sz0?.max_loss)}</span></div>
-    <div class="kpi" style="--kc:var(--y)"><small>Time Machine 10K</small><strong><span style="display:inline;color:var(--li)">${pT0!=null?pT0+'%':'—'}</span> <span style="display:inline;font-size:13px;color:var(--dim)">vs</span> <span style="display:inline;color:var(--co)">${pS0!=null?pS0+'%':'—'}</span></strong><span>ถึงเป้าก่อน vs โดน Stop ก่อน</span></div>`;
+    <div class="kpi" style="--kc:var(--y)"><small>Time Machine 10K</small><strong style="font-size:23px"><span style="display:inline;color:var(--li)">${pT0!=null?pT0+'%':'—'}</span> <span style="display:inline;font-size:13px;color:var(--dim)">vs</span> <span style="display:inline;color:var(--co)">${pS0!=null?pS0+'%':'—'}</span></strong><span>ถึงเป้าก่อน vs โดน Stop ก่อน</span></div>`;
+
+  /* Prominent Time Machine Percentage HUD right above the Fan Chart */
+  const tmHud=document.getElementById('tm-hud');
+  if(tmHud){
+    if(pT0!=null&&pS0!=null){
+      const avgR0=mc0?.avg_R;
+      const edge=avgR0!=null&&avgR0>0.04?['pass','ได้เปรียบ · น่าพิจารณา']:((pS0>pT0+3||(avgR0!=null&&avgR0<-0.04))?['block','เสียเปรียบ · ควรข้าม']:['warn','สูสี · ใกล้หัวก้อย']);
+      tmHud.innerHTML=`
+        <div class="tm-verdict-row">
+          <span class="pill ${edge[0]}" style="font-size:13px;padding:5px 12px">${edge[1]}</span>
+          <span class="mono" style="font-size:12.5px;color:var(--dim)">มัธยฐานปิด ${fmtUSD(mc0?.median_close)} · เฉลี่ย ${avgR0!=null?(avgR0>=0?'+':'')+avgR0+'R':'—'}</span>
+        </div>
+        <div class="tm-hero">
+          <div class="tm-stat" style="--tc:var(--li)"><small>ถึงเป้าก่อน</small><strong>${pT0}%</strong></div>
+          <div class="tm-stat" style="--tc:var(--co)"><small>โดน Stop ก่อน</small><strong>${pS0}%</strong></div>
+          <div class="tm-stat" style="--tc:var(--cy)"><small>ค้างถึงปิด</small><strong>${pC0??0}%</strong></div>
+        </div>
+        <div class="tm-bigbar">
+          <i style="width:${Math.max(0,pT0)}%;background:var(--li)"></i>
+          <i style="width:${Math.max(0,pS0)}%;background:var(--co)"></i>
+          <i style="width:${Math.max(0,pC0||0)}%;background:rgba(140,185,180,.35)"></i>
+        </div>`;
+    }else{
+      tmHud.innerHTML='';
+    }
+  }
 
   renderCandleChart();
   renderTMChart();
