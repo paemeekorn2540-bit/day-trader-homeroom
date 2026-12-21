@@ -483,9 +483,9 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
 <nav><div class="wrap">
   <a href="#home" class="brand"><span class="orb"></span>ห้องเทรด <i>เดย์เทรด</i></a>
   <a href="#home" class="navlink" data-v="home">หน้าหลัก</a>
-  <a href="#stocks" class="navlink" data-v="stocks">หุ้นสหรัฐ (11 สกิล)</a>
-  <a href="#directory" class="navlink" data-v="directory">รายชื่อหุ้น (5,904)</a>
-  <a href="#directory" class="navlink" id="nav-china" onclick="openChinaDir(event)">หุ้นจีน (83)</a>
+  <a href="#stocks" class="navlink" data-v="stocks">วิเคราะห์หุ้น (11 สกิล)</a>
+  <a href="#directory" class="navlink" data-v="directory" id="nav-us" onclick="openUsDir(event)">รายชื่อหุ้นสหรัฐ (5,821)</a>
+  <a href="#directory" class="navlink" id="nav-china" onclick="openChinaDir(event)">รายชื่อหุ้นจีน (83)</a>
   <a href="#bitcoin" class="navlink" data-v="bitcoin">บิตคอยน์</a>
   <a href="#gold" class="navlink" data-v="gold">ทองคำ CFD</a>
   <a href="#planner" class="navlink" data-v="planner">วางแผน &amp; บันทึกเทรด</a>
@@ -1533,18 +1533,42 @@ document.getElementById('dir-q').addEventListener('input',e=>{
   dirState.q=e.target.value;dirState.page=1;
   clearTimeout(dirTimer);dirTimer=setTimeout(loadDirectory,180);
 });
+function syncDirNavActive(){
+  const nUs=document.getElementById('nav-us');
+  const nCn=document.getElementById('nav-china');
+  if(!nUs||!nCn)return;
+  const inDir=(location.hash||'').replace('#','')==='directory';
+  if(!inDir){nCn.removeAttribute('aria-current');return;}
+  if(dirState.market==='china'){
+    nUs.removeAttribute('aria-current');
+    nCn.setAttribute('aria-current','page');
+  }else{
+    nCn.removeAttribute('aria-current');
+    nUs.setAttribute('aria-current','page');
+  }
+}
 document.getElementById('dir-market-tabs').addEventListener('click',e=>{
   const b=e.target.closest('[data-market]');if(!b)return;
   dirState.market=b.dataset.market;
   if(dirState.market==='china'){dirState.onlyHits=false;}
-  dirState.page=1;syncDirChips();loadDirectory();
+  dirState.page=1;syncDirChips();syncDirNavActive();loadDirectory();
 });
+window.openUsDir=function(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  dirState.market='us';dirState.onlyHits=false;dirState.onlyScanned=false;dirState.minSetups=0;dirState.rsi='';dirState.setups.clear();dirState.page=1;
+  location.hash='#directory';
+  route();
+  syncDirChips();
+  syncDirNavActive();
+  loadDirectory();
+};
 window.openChinaDir=function(e){
   if(e&&e.preventDefault)e.preventDefault();
   dirState.market='china';dirState.onlyHits=false;dirState.onlyScanned=false;dirState.minSetups=0;dirState.rsi='';dirState.setups.clear();dirState.page=1;
   location.hash='#directory';
   route();
   syncDirChips();
+  syncDirNavActive();
   loadDirectory();
 };
 document.querySelectorAll('.dir-tools .chip').forEach(b=>b.addEventListener('click',()=>{
