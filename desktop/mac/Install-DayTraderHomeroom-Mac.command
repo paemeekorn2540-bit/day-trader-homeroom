@@ -88,9 +88,19 @@ for repo in day-trader-homeroom day-trader-bitcoin day-trader-gold-cfd day-trade
   fi
 done
 
-# Restart local server if new code was pulled so updated server.py & UI take effect immediately
-if [ "$UPDATED" -eq 1 ]; then
+# Restart local server if new code was pulled or an older server without China/v6 API is still running
+NEED_RESTART="$UPDATED"
+if [ "$NEED_RESTART" -eq 0 ] && curl -sf "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
+  if ! curl -sf "http://127.0.0.1:${PORT}/api/stocks?market=china&limit=1" 2>/dev/null | grep -q '"china_total"'; then
+    NEED_RESTART=1
+  fi
+fi
+
+if [ "$NEED_RESTART" -eq 1 ]; then
   pkill -f "day-trader-homeroom/server.py" >/dev/null 2>&1 || true
+  if command -v lsof >/dev/null 2>&1; then
+    lsof -ti "tcp:${PORT}" 2>/dev/null | xargs kill -9 >/dev/null 2>&1 || true
+  fi
   sleep 0.4
 fi
 
@@ -117,6 +127,13 @@ fi
 LAUNCHER
 
 chmod +x "${APP_DIR}/Contents/MacOS/launch"
+
+# Always stop any previously running server.py so the fresh v6 code takes effect immediately
+pkill -f "day-trader-homeroom/server.py" >/dev/null 2>&1 || true
+if command -v lsof >/dev/null 2>&1; then
+  lsof -ti tcp:8765 2>/dev/null | xargs kill -9 >/dev/null 2>&1 || true
+fi
+sleep 0.4
 
 echo ""
 echo "=================================================="
