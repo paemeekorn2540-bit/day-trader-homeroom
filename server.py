@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlparse
 import json
+import math
 import os
 import re
 import subprocess
@@ -109,18 +110,50 @@ def _scan_mtime():
     )
 
 
+_CHINA_ETFS = {
+    "KWEB": "KraneShares CSI China Internet ETF",
+    "FXI": "iShares China Large-Cap ETF",
+    "MCHI": "iShares MSCI China ETF",
+    "ASHR": "Xtrackers Harvest CSI 300 China A-Shares ETF",
+    "ASHS": "Xtrackers Harvest CSI 500 China A-Shares Small Cap ETF",
+    "YINN": "Direxion Daily FTSE China Bull 3X Shares ETF",
+    "YANG": "Direxion Daily FTSE China Bear 3X Shares ETF",
+    "CWEB": "Direxion Daily CSI China Internet Index Bull 2X Shares ETF",
+    "CHIQ": "Global X MSCI China Consumer Discretionary ETF",
+    "GXC": "SPDR S&P China ETF",
+    "CXSE": "WisdomTree China ex-State-Owned Enterprises Fund ETF",
+    "KBA": "KraneShares Bosera MSCI China A 50 Connect Index ETF",
+    "CNYA": "iShares MSCI China A ETF",
+    "PGJ": "Invesco Golden Dragon China ETF",
+    "EWH": "iShares MSCI Hong Kong ETF",
+    "FLCH": "Franklin FTSE China ETF",
+    "FLHK": "Franklin FTSE Hong Kong ETF",
+    "CHAU": "Direxion Daily CSI 300 China A Share Bull 2X Shares ETF",
+    "CHAD": "Direxion Daily CSI 300 China A Share Bear 1X Shares ETF",
+    "KALL": "KraneShares MSCI All China Index ETF",
+    "KFYP": "KraneShares CICC China 5G & Semiconductor Index ETF",
+    "CNXT": "VanEck ChiNext ETF",
+    "ECNS": "iShares MSCI China Small-Cap ETF",
+}
+
 _CHINA_TICKERS = {
+    # Core Webull-tradable China & Hong Kong ADRs / US-listed China stocks
     "BABA", "PDD", "JD", "BIDU", "NIO", "XPEV", "LI", "FUTU", "TCOM", "NTES", "BILI", "BEKE",
     "ZTO", "YUMC", "HTHT", "MNSO", "TAL", "EDU", "VIPS", "QFIN", "TIGR", "IQ", "WB", "ATHM",
-    "BZ", "DADA", "DQ", "FINV", "GDS", "GOTU", "HUYA", "JKS", "KC", "LU", "MOMO", "NOAH",
-    "RLX", "SINA", "SOHU", "TUYA", "VNET", "XNET", "YMM", "YSG", "ZH", "ZK", "ZLAB", "BGNE",
-    "LEGN", "HCM", "BZUN", "CD", "CHA", "DAO", "DOYU", "EH", "GHG", "IMAB", "JFIN", "KNDI",
-    "LX", "NIU", "QD", "RERE", "SFUN", "STG", "TOUR", "UXIN", "VIOT", "WDH", "YRD", "AMTD",
-    "ATAT", "CHSN", "DDL", "DSWL", "FANH", "FENG", "GTEC", "HOLO", "JG", "PONY", "WRD",
-    "DIDIY", "LKNCY", "TME", "YY", "JOYY",
+    "BZ", "DQ", "FINV", "GDS", "GOTU", "HUYA", "JKS", "KC", "LU", "MOMO", "NOAH",
+    "RLX", "SOHU", "TUYA", "VNET", "XNET", "YMM", "YSG", "ZH", "ZLAB",
+    "LEGN", "HCM", "BZUN", "CHA", "DAO", "DOYU", "EH", "GHG", "JFIN", "KNDI",
+    "LX", "NIU", "RERE", "STG", "TOUR", "UXIN", "VIOT", "WDH", "YRD", "AMTD",
+    "ATAT", "CHSN", "DDL", "DSWL", "FENG", "GTEC", "HOLO", "JG", "PONY", "WRD",
+    "TME", "JOYY",
+    # Added Webull-tradable China & HK ADRs / renamed tickers present in universe.txt
+    "HSAI", "ONC", "NBP", "AIFU", "CAN", "API", "ZKH", "LOT", "MLCO", "HDL",
+    "ZEPP", "XYF", "HKD", "AAPG", "AACG", "CMCM", "SY", "YI", "HUIZ", "IH",
+    "YB", "NAAS", "FLX", "UCL", "CANG", "THCH", "TDF", "MOGU", "LITB", "COE",
+    "FEDU", "NCTY", "YQ", "YJ", "CNF", "ADAG", "BNR", "JFU", "KRKR", "WIMI",
+    "JYD", "TOP",
     # China & Hong Kong ETFs tradable on Webull
-    "KWEB", "FXI", "MCHI", "ASHR", "ASHS", "YINN", "YANG", "CWEB", "CHIQ", "GXC", "CXSE",
-    "KBA", "CNYA", "PGJ", "EWH", "FLCH", "FLHK", "CHAU", "CHAD", "KALL", "KFYP", "CNXT", "ECNS",
+    *_CHINA_ETFS.keys(),
 }
 _CHINA_NAME_RE = re.compile(
     r"\b(china|chinese|hong kong|hang seng|shanghai|shenzhen|beijing|guangzhou|csi 300|ftse china|msci china|golden dragon|h-shares)\b",
@@ -161,12 +194,30 @@ def load_universe():
                     "symbol": sym,
                     "name": name,
                     "market": "china" if _is_china_stock(sym, name) else "us",
+                    "is_etf": sym in _CHINA_ETFS,
                     "hit": bool(h),
                     "featured": bool(h and h.get("featured")),
                     "price": h["price"] if h else None,
                     "rsi": h["rsi"] if h else None,
                     "setups": h["setups"] if h else [],
                 })
+        # Inject Webull-tradable China/HK ETFs not present in universe.txt
+        for sym, name in _CHINA_ETFS.items():
+            if sym in seen:
+                continue
+            seen.add(sym)
+            h = hits_map.get(sym)
+            rows.append({
+                "symbol": sym,
+                "name": name,
+                "market": "china",
+                "is_etf": True,
+                "hit": bool(h),
+                "featured": bool(h and h.get("featured")),
+                "price": h["price"] if h else None,
+                "rsi": h["rsi"] if h else None,
+                "setups": h["setups"] if h else [],
+            })
         # Put featured top-40 first, then other scanned hits, then rest of universe
         rows.sort(key=lambda r: (0 if r["featured"] else (1 if r["hit"] else 2), r["symbol"]))
         _UNIVERSE_CACHE = rows
@@ -288,9 +339,10 @@ def run_skill(rel_script, args, timeout=35, repo=None):
 
 def fetch_intraday_candles(symbol):
     """Fetch latest 5m candles from Yahoo Finance for chart rendering (NYSE hours for stocks, latest 78 bars for 24h assets)."""
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5d&interval=5m"
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     is_24h = symbol.endswith("-USD") or symbol.endswith("=F")
+    yahoo_sym = symbol if is_24h else symbol.replace(".", "-")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{quote(yahoo_sym, safe='-=')}?range=5d&interval=5m"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urllib.request.urlopen(req, timeout=12) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
@@ -602,8 +654,142 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
 _TH_CACHE = {}
 _TH_LOCK = threading.Lock()
 
+_VERDICT_HEAD_TH = {
+    "Close to a coin flip": "สูสีมาก (ใกล้เคียง 50/50)",
+    "Close to break-even": "ใกล้จุดคุ้มทุน",
+    "Leans toward the target": "เอียงไปทางถึงเป้าทำกำไร",
+    "Leans toward the stop": "เอียงไปทางโดนจุดตัดขาดทุน",
+    "Strongly toward the target": "ได้เปรียบชัดไปทางถึงเป้าทำกำไร",
+    "Strongly toward the stop": "เสียเปรียบชัดไปทางโดนจุดตัดขาดทุน",
+    "Target beats stop": "โอกาสถึงเป้าสูงกว่าโดนตัดขาดทุน",
+    "Stop beats target": "โอกาสโดนตัดขาดทุนสูงกว่าถึงเป้า",
+}
+_VERDICT_1R_RE = re.compile(
+    r"^([^:]+):\s*target first\s+([0-9.]+)\s*%\s*vs\s*stop first\s+([0-9.]+)\s*%\.?$",
+    re.I,
+)
+_VERDICT_NR_RE = re.compile(
+    r"^([^:]+):\s*at\s+([0-9.]+)R\s+the target has to come first in\s+([0-9.]+)\s*%\s+of the replays that hit one side;\s*it did in\s+([0-9.]+)\s*%\s*\(target first\s+([0-9.]+)\s*%\s*vs\s*stop first\s+([0-9.]+)\s*%\)\.?$",
+    re.I,
+)
+_VERDICT_NONE_RE = re.compile(
+    r"^No replay reached the target or the stop by\s+(.+?):\s*the price at\s+(.+?)\s+decides every one\.?$",
+    re.I,
+)
 
-def _translate_th(text):
+_FINANCE_PRE_NORM = [
+    (re.compile(r"\bshort interest\b", re.I), "short-selling positions"),
+    (re.compile(r"\bopen interest\b", re.I), "open futures contracts"),
+    (re.compile(r"\bshort squeeze\b", re.I), "short-covering rally"),
+    (re.compile(r"\bbraces for\b", re.I), "prepares for"),
+    (re.compile(r"\bbrace for\b", re.I), "prepare for"),
+    (re.compile(r"\bfunding rate\b", re.I), "futures funding fee rate"),
+    (re.compile(r"\bput/call\b", re.I), "Put/Call options"),
+]
+
+
+def _pre_normalize_finance_en(text):
+    out = text
+    for pat, repl in _FINANCE_PRE_NORM:
+        out = pat.sub(repl, out)
+    return out
+
+
+def _format_verdict_th(text):
+    if not text or not isinstance(text, str):
+        return None
+    s = text.strip()
+    m = _VERDICT_1R_RE.match(s)
+    if m:
+        raw_head, pt, ps = m.group(1).strip(), m.group(2), m.group(3)
+        head_th = next((v for k, v in _VERDICT_HEAD_TH.items() if k.lower() == raw_head.lower()), None)
+        if head_th:
+            return f"{head_th}: ถึงเป้าก่อน {pt}% เทียบกับโดนจุดตัดขาดทุนก่อน {ps}%"
+    m = _VERDICT_NR_RE.match(s)
+    if m:
+        raw_head, r_val, even, share, pt, ps = (m.group(i).strip() for i in range(1, 7))
+        head_th = next((v for k, v in _VERDICT_HEAD_TH.items() if k.lower() == raw_head.lower()), None)
+        if head_th:
+            return (
+                f"{head_th}: ที่เป้า {r_val}R ต้องถึงเป้าก่อนอย่างน้อย {even}% ของรอบที่ชนฝั่งใดฝั่งหนึ่ง "
+                f"แต่ทำได้จริง {share}% (ถึงเป้าก่อน {pt}% เทียบกับโดนจุดตัดขาดทุนก่อน {ps}%)"
+            )
+    m = _VERDICT_NONE_RE.match(s)
+    if m:
+        until = m.group(1).strip()
+        return f"ไม่มีรอบจำลองใดชนเป้าหรือจุดตัดขาดทุนก่อน {until}: ราคาปิด ณ {until} เป็นตัวตัดสินทุกรอบ"
+    return None
+
+
+def _format_entry_reason_th(text):
+    if not text or not isinstance(text, str):
+        return None
+    s = text.strip()
+    m = re.match(r"^the\s+([0-9:]+)\s+bar closed above the range high$", s, re.I)
+    if m:
+        return f"แท่งเทียนเวลา {m.group(1)} น. (ET) ปิดทะลุขอบบนกรอบเปิดตลาด (ORB)"
+    m = re.match(r"^the\s+([0-9:]+)\s+bar closed above the level$", s, re.I)
+    if m:
+        return f"แท่งเทียนเวลา {m.group(1)} น. (ET) ปิดทะลุแนวต้านที่กำหนด"
+    m = re.match(
+        r"^no close above the range high \$([0-9.,]+) by ([0-9:]+), the last time for a new entry(.*)$",
+        s,
+        re.I,
+    )
+    if m:
+        extra = " (ตลาดปิดเร็ว 13:00 น. ET)" if "early close" in m.group(3).lower() else ""
+        return f"ไม่มีแท่งเทียนปิดเหนือขอบบนกรอบเปิดตลาด ${m.group(1)} ภายในเวลา {m.group(2)} น. ET (หมดเวลาเข้าซื้อ){extra}"
+    m = re.match(
+        r"^no close above \$([0-9.,]+) by ([0-9:]+), the last time for a new entry(.*)$",
+        s,
+        re.I,
+    )
+    if m:
+        extra = " (ตลาดปิดเร็ว 13:00 น. ET)" if "early close" in m.group(3).lower() else ""
+        return f"ไม่มีแท่งเทียนปิดเหนือระดับ ${m.group(1)} ภายในเวลา {m.group(2)} น. ET (หมดเวลาเข้าซื้อ){extra}"
+    m = re.match(r"^the NYSE is closed today \((.+)\)$", s, re.I)
+    if m:
+        return f"ตลาดหุ้นสหรัฐ (NYSE) ปิดทำการวันนี้ ({m.group(1)})"
+    m = re.match(r"^the NYSE opens at 9:30(?: and the (\d+)-minute range is set at ([0-9:]+))?$", s, re.I)
+    if m:
+        if m.group(1) and m.group(2):
+            return f"ตลาดหุ้นสหรัฐเปิด 09:30 น. ET และจะครบกรอบ {m.group(1)} นาทีเวลา {m.group(2)} น. ET"
+        return "ตลาดหุ้นสหรัฐเปิดทำการเวลา 09:30 น. ET"
+    m = re.match(r"^(\d+) of (\d+) range bars closed; the range is set at ([0-9:]+)$", s, re.I)
+    if m:
+        return f"ปิดแท่งกรอบเปิดตลาดแล้ว {m.group(1)}/{m.group(2)} แท่ง (ครบกรอบเวลา {m.group(3)} น. ET)"
+    if s.lower() == "yahoo sent no bars for the opening range":
+        return "ยังไม่มีข้อมูลแท่งเทียนกรอบเปิดตลาดจาก Yahoo Finance"
+    m = re.match(r"^Yahoo sent no bars for (.+?) yet$", s, re.I)
+    if m:
+        return f"ยังไม่มีข้อมูลแท่งเทียนของวันที่ {m.group(1)} จาก Yahoo Finance"
+    m = re.match(
+        r"^the ([0-9:]+) bar closed above at \$([0-9.,]+) but on ([0-9.]+)x the range's volume, under your ([0-9.]+)x$",
+        s,
+        re.I,
+    )
+    if m:
+        return f"แท่งเทียน {m.group(1)} น. ปิดทะลุที่ ${m.group(2)} แต่วอลุ่มเพียง {m.group(3)}x ของเฉลี่ยกรอบ (ต่ำกว่าเกณฑ์ {m.group(4)}x)"
+    m = re.match(
+        r"^the ([0-9:]+) bar closed above at \$([0-9.,]+), but no entries before ([0-9:]+) \(config\)$",
+        s,
+        re.I,
+    )
+    if m:
+        return f"แท่งเทียน {m.group(1)} น. ปิดทะลุที่ ${m.group(2)} แต่ยังไม่ถึงเวลาอนุญาตเข้าซื้อ ({m.group(3)} น. ET)"
+    m = re.match(
+        r"^last close \$([0-9.,]+) \(([0-9:]+) bar\), \$([0-9.,]+) (under|over) (the range high|the level) \$([0-9.,]+) \(([+-]?[0-9.]+)%\)$",
+        s,
+        re.I,
+    )
+    if m:
+        rel = "ต่ำกว่า" if m.group(4).lower() == "under" else "สูงกว่า"
+        ref_lbl = "ขอบบนกรอบเปิดตลาด" if "range" in m.group(5).lower() else "ระดับแนวต้าน"
+        return f"ราคาล่าสุด ${m.group(1)} (แท่ง {m.group(2)} น.) {rel}{ref_lbl} ${m.group(6)} อยู่ ${m.group(3)} ({m.group(7)}%)"
+    return None
+
+
+def _translate_th(text, finance_norm=False):
     if not text or not isinstance(text, str):
         return ""
     s = text.strip()
@@ -612,14 +798,16 @@ def _translate_th(text):
     # Skip if already mostly Thai
     if sum(1 for ch in s if "\u0e00" <= ch <= "\u0e7f") >= max(3, len(s) // 5):
         return s
+    query_text = _pre_normalize_finance_en(s) if finance_norm else s
+    cache_key = ("fn:" if finance_norm else "raw:") + s
     with _TH_LOCK:
-        hit = _TH_CACHE.get(s)
+        hit = _TH_CACHE.get(cache_key)
         if hit is not None:
             return hit
     try:
         url = (
             "https://translate.googleapis.com/translate_a/single"
-            f"?client=gtx&sl=en&tl=th&dt=t&q={quote(s[:400])}"
+            f"?client=gtx&sl=en&tl=th&dt=t&q={quote(query_text[:400])}"
         )
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         with urllib.request.urlopen(req, timeout=3.0) as resp:
@@ -629,7 +817,7 @@ def _translate_th(text):
             with _TH_LOCK:
                 if len(_TH_CACHE) > 2000:
                     _TH_CACHE.clear()
-                _TH_CACHE[s] = out
+                _TH_CACHE[cache_key] = out
             return out
     except Exception:
         pass
@@ -639,26 +827,34 @@ def _translate_th(text):
 def _localize_analysis_th(result):
     """Auto-translate top news headlines & skill verdicts into Thai in parallel (cached, non-blocking fallback)."""
     skills = result.get("skills") or {}
-    tasks = []  # list of (target_dict, target_key, source_text)
+    tasks = []  # list of (target_dict, target_key, source_text, finance_norm)
 
     nw_items = ((skills.get("news") or {}).get("data") or {}).get("items") or []
     for it in nw_items[:6]:
         if isinstance(it, dict) and it.get("title") and not it.get("title_th"):
-            tasks.append((it, "title_th", it["title"]))
+            tasks.append((it, "title_th", it["title"], True))
 
     tm_data = (skills.get("timemachine") or {}).get("data")
     if isinstance(tm_data, dict) and tm_data.get("verdict") and not tm_data.get("verdict_th"):
-        tasks.append((tm_data, "verdict_th", tm_data["verdict"]))
+        local_v = _format_verdict_th(tm_data["verdict"])
+        if local_v:
+            tm_data["verdict_th"] = local_v
+        else:
+            tasks.append((tm_data, "verdict_th", tm_data["verdict"], True))
 
     en_data = (skills.get("entry") or {}).get("data")
     if isinstance(en_data, dict) and en_data.get("reason") and not en_data.get("reason_th"):
-        tasks.append((en_data, "reason_th", en_data["reason"]))
+        local_r = _format_entry_reason_th(en_data["reason"])
+        if local_r:
+            en_data["reason_th"] = local_r
+        else:
+            tasks.append((en_data, "reason_th", en_data["reason"], True))
 
     if not tasks:
         return result
 
     with ThreadPoolExecutor(max_workers=6) as ex:
-        futs = [(d, k, ex.submit(_translate_th, txt)) for d, k, txt in tasks]
+        futs = [(d, k, ex.submit(_translate_th, txt, fn)) for d, k, txt, fn in tasks]
         for d, k, f in futs:
             try:
                 d[k] = f.result(timeout=4.0)
@@ -729,15 +925,33 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 min_setups = max(0, int(qs.get("min_setups", ["0"])[0]))
             except ValueError:
                 min_setups = 0
-            rsi_min = rsi_max = None
+            rsi_min = rsi_max = rsi_gt = rsi_lt = None
             if qs.get("rsi_min", [""])[0].strip():
                 try:
-                    rsi_min = float(qs["rsi_min"][0])
+                    v = float(qs["rsi_min"][0])
+                    if math.isfinite(v):
+                        rsi_min = v
                 except ValueError:
                     pass
             if qs.get("rsi_max", [""])[0].strip():
                 try:
-                    rsi_max = float(qs["rsi_max"][0])
+                    v = float(qs["rsi_max"][0])
+                    if math.isfinite(v):
+                        rsi_max = v
+                except ValueError:
+                    pass
+            if qs.get("rsi_gt", [""])[0].strip():
+                try:
+                    v = float(qs["rsi_gt"][0])
+                    if math.isfinite(v):
+                        rsi_gt = v
+                except ValueError:
+                    pass
+            if qs.get("rsi_lt", [""])[0].strip():
+                try:
+                    v = float(qs["rsi_lt"][0])
+                    if math.isfinite(v):
+                        rsi_lt = v
                 except ValueError:
                     pass
             try:
@@ -749,6 +963,7 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             us_total = sum(1 for r in rows if r.get("market") == "us")
             china_total = sum(1 for r in rows if r.get("market") == "china")
             china_hits = sum(1 for r in rows if r.get("market") == "china" and r.get("hit"))
+            china_etf_count = sum(1 for r in rows if r.get("market") == "china" and r.get("is_etf"))
 
             market_rows = rows if market == "all" else [r for r in rows if r.get("market") == market]
             filtered = market_rows
@@ -762,6 +977,10 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) >= rsi_min]
             if rsi_max is not None:
                 filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) <= rsi_max]
+            if rsi_gt is not None:
+                filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) > rsi_gt]
+            if rsi_lt is not None:
+                filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) < rsi_lt]
             if setup:
                 wanted = [s.strip() for s in setup.split(",") if s.strip()]
                 if wanted:
@@ -786,6 +1005,7 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 "us_total": us_total,
                 "china_total": china_total,
                 "china_hits": china_hits,
+                "china_etf_count": china_etf_count,
                 "hits_featured": sum(1 for r in market_rows if r.get("featured")),
                 "hits_scanned": sum(1 for r in market_rows if r.get("hit")),
                 "overlap_count": sum(1 for r in market_rows if len(r.get("setups") or []) >= 2),
@@ -855,6 +1075,8 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 replays = int(qs.get("replays", ["10000"])[0])
             except ValueError:
                 return self._send_json({"error": "invalid numeric parameter"}, status=400)
+            if not (math.isfinite(budget) and math.isfinite(max_loss)) or budget <= 0 or max_loss <= 0:
+                return self._send_json({"error": "งบพอร์ตและขาดทุนสูงสุดต่อไม้ต้องมากกว่า 0"}, status=400)
             stop_rule = qs.get("stop", ["or-mid"])[0]
             target_rule = qs.get("target", ["1R"])[0]
             force_refresh = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
@@ -918,8 +1140,16 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             qty = float(body.get("qty"))
         except (TypeError, ValueError):
             return self._send_json({"error": "entry, stop, exit, and qty must be valid numbers"}, status=400)
+        if not all(math.isfinite(x) for x in (entry_px, stop_px, exit_px, qty)):
+            return self._send_json({"error": "ราคาและจำนวนต้องเป็นตัวเลขที่ถูกต้อง"}, status=400)
         if entry_px <= 0 or stop_px <= 0 or exit_px <= 0 or qty <= 0:
-            return self._send_json({"error": "entry, stop, exit, and qty must be positive"}, status=400)
+            return self._send_json({"error": "ราคาเข้า จุดตัดขาดทุน ราคาออก และจำนวนต้องมากกว่า 0"}, status=400)
+        if stop_px == entry_px:
+            return self._send_json({"error": "จุดตัดขาดทุน (Stop) ต้องไม่เท่ากับราคาเข้าซื้อ"}, status=400)
+        if side == "LONG" and stop_px >= entry_px:
+            return self._send_json({"error": "ฝั่งซื้อ (Long) จุดตัดขาดทุนต้องต่ำกว่าราคาเข้าซื้อ"}, status=400)
+        if side == "SHORT" and stop_px <= entry_px:
+            return self._send_json({"error": "ฝั่งขาย (Short) จุดตัดขาดทุนต้องสูงกว่าราคาเข้าซื้อ"}, status=400)
 
         sign = 1.0 if side == "LONG" else -1.0
         risk_per_unit = abs(entry_px - stop_px)
