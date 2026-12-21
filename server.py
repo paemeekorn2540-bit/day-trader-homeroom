@@ -207,15 +207,21 @@ def get_pelosi_filings():
     return res
 
 
-def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", target_rule="1R", replays=10000):
-    symbol = re.sub(r"[^A-Z0-9.\-]", "", symbol.upper())
-    if not symbol or len(symbol) > 10:
-        return {"error": "invalid symbol"}
+def _norm_stop(s):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)%", (s or "").strip())
+    return f"pct:{m.group(1)}" if m else s
 
-    cache_key = (symbol, round(budget, 2), round(max_loss, 2), stop_rule, target_rule, int(replays))
+
+def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", target_rule="1R", replays=10000, fractional=None, broker_override=None):
+    symbol = re.sub(r"[^A-Z0-9.\-=]", "", symbol.upper())
+    if not symbol or len(symbol) > 12:
+        return {"error": "invalid symbol"}
+    stop_rule = _norm_stop(stop_rule)
+
+    cache_key = (symbol, round(budget, 2), round(max_loss, 2), stop_rule, target_rule, int(replays), fractional, broker_override)
     with _ANALYZE_LOCK:
         cached = _ANALYZE_CACHE.get(cache_key)
-        if cached and time.time() - cached[0] < 300:
+        if cached and time.time() - cached[0] < 180:
             return cached[1]
 
     t_start = time.monotonic()
@@ -226,15 +232,24 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
     base_cfg["max_loss_per_trade_usd"] = float(max_loss)
     base_cfg["paper"] = True  # always enforce paper trading default
     base_cfg["sec_user_agent"] = SEC_UA
+    if fractional is not None:
+        base_cfg["fractional"] = bool(fractional)
+    if broker_override:
+        base_cfg["broker"] = broker_override
 
     # Lookup company name from universe
     company_name = symbol
-    for r in load_universe():
-        if r["symbol"] == symbol:
-            company_name = r["name"]
-            break
+    if symbol == "BTC-USD":
+        company_name = "Bitcoin USD (IC Markets / cTrader)"
+    elif symbol == "GC=F":
+        company_name = "COMEX Gold Futures / XAUUSD (IC Markets / cTrader)"
+    else:
+        for r in load_universe():
+            if r["symbol"] == symbol:
+                company_name = r["name"]
+                break
 
-    with tempfile.TemporaryDirectory(prefix=f"homeroom_{symbol}_") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix="homeroom_sym_") as tmpdir:
         tmp = Path(tmpdir)
         cfg_path = tmp / "config.json"
         cfg_path.write_text(json.dumps(base_cfg, indent=2), encoding="utf-8")
@@ -246,8 +261,8 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
             fut_candles = ex.submit(fetch_intraday_candles, symbol)
             fut_scanner = ex.submit(run_skill, "trader-scanner/scan.py", ["daily", "--symbols", symbol, "--no-write", "--json"], 25)
             fut_news = ex.submit(run_skill, "trader-news/news.py", ["--tickers", symbol, "--hours", "72", "--no-sec", "--dry-run", "--json"], 25)
-            fut_analyst = ex.submit(run_skill, "trader-analyst/facts.py", [symbol, "--quarters", "4", "--user-agent", SEC_UA, "--json"], 25)
-            fut_pelosi = ex.submit(get_pelosi_filings)
+            fut_analyst = ex.submit(run_skill, "trader-analyst/facts.py", [symbol, "--quarters", "4", "--user-agent", SEC_UA, "--json"], 25) if not broker_override else None
+            fut_pelosi = ex.submit(get_pelosi_filings) if not broker_override else None
 
             clock_res = fut_clock.result()
             quote_res = fut_quote.result()
@@ -303,9 +318,9 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                     if or_hi and or_lo and stop_rule in ("or-mid", "or-low"):
                         mid = (or_hi + or_lo) / 2.0
                         if (stop_rule == "or-mid" and ref_price <= mid) or (stop_rule == "or-low" and ref_price <= or_lo):
-                            eff_stop = "2%"
-                    else:
-                        eff_stop = "2%"
+                            eff_stop = "pct:2"
+                    elif stop_rule in ("or-mid", "or-low"):
+                        eff_stop = "pct:1.5" if symbol == "BTC-USD" else "pct:1"
                     exit_args = [
                         "plan", "--symbol", symbol, "--entry", f"{float(ref_price):.2f}",
                         "--date", session_date, "--time", "10:15 AM",
@@ -319,6 +334,12 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
 
             # Time Machine + Budget + Risk + Broker + Alerts (when plan exists)
             if plan_path.exists():
+                try:
+                    p_obj = json.loads(plan_path.read_text(encoding="utf-8"))
+                    p_date = p_obj.get("date") or session_date
+                    risk_now_str = f"{p_date} 10:15"
+                except Exception:
+                    pass
                 tm_res = run_skill(
                     "trader-timemachine/timemachine.py",
                     ["run", "--plan", str(plan_path), "--replays", str(int(replays)), "--seed", "19", "--write", str(replay_path), "--json"],
@@ -371,8 +392,8 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
 
             scanner_res = fut_scanner.result()
             news_res = fut_news.result()
-            analyst_res = fut_analyst.result()
-            pelosi_res = fut_pelosi.result()
+            analyst_res = fut_analyst.result() if fut_analyst else {"ok": False, "data": None, "error": None}
+            pelosi_res = fut_pelosi.result() if fut_pelosi else {"ok": False, "data": None, "error": None}
 
     result = {
         "symbol": symbol,
@@ -511,16 +532,20 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                     return {"ok": p.returncode == 0, "data": json.loads(p.stdout) if p.stdout.strip() else None, "error": p.stderr.strip() or None}
                 except Exception as e:
                     return {"ok": False, "data": None, "error": str(e)}
-            with ThreadPoolExecutor(max_workers=2) as ex:
+            with ThreadPoolExecutor(max_workers=3) as ex:
                 fw = ex.submit(_exec, s_whale, ["--user-agent", SEC_UA, "--json"])
                 fa = ex.submit(_exec, s_analyst, ["--json"])
+                sym = "BTC-USD" if room == "bitcoin" else "GC=F"
+                f9 = ex.submit(analyze_symbol, sym, 5000.0, 50.0, "pct:1.5" if room == "bitcoin" else "pct:1", "1R", 10000, True, "icmarkets-ctrader")
                 payload = {
                     "room": room,
+                    "symbol": sym,
                     "repo": f"paemeekorn2540-bit/{repo.name}",
                     "repo_url": f"https://github.com/paemeekorn2540-bit/{repo.name}",
                     "generated_at": datetime.now(timezone.utc).isoformat(),
                     "whale": fw.result(),
                     "analyst": fa.result(),
+                    "analysis": f9.result(),
                 }
             with _ROOM_LOCK:
                 _ROOM_CACHE[room] = (time.time(), payload)

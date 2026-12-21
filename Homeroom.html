@@ -893,6 +893,31 @@ function roomHTML(k,live){
     ];
   }
 
+  /* Full 11-skill readout for Bitcoin / Gold (9 trade skills + 2 asset-specific skills) */
+  let room11='';
+  const A=live?.analysis;
+  if(A?.skills){
+    const S=A.skills,ex=S.exit?.data,tm=S.timemachine?.data,mc=tm?.mc,hi=tm?.history,sz=S.budget?.data?.sizing,rk=S.risk?.data,r0=rk?.results?.[0],tk=S.broker?.data?.[0],al=S.alerts,nw=S.news?.data;
+    const pT=mc?.p_target!=null?+(mc.p_target*100).toFixed(1):null;
+    const pS=mc?.p_stop!=null?+(mc.p_stop*100).toFixed(1):null;
+    const pC=mc?.p_neither!=null?+(mc.p_neither*100).toFixed(1):(pT!=null&&pS!=null?+(100-pT-pS).toFixed(1):null);
+    const livePx=k==='bitcoin'?anData?.btc?.price:anData?.gold?.price;
+    const skCards=[
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">1</span><h3>Chart Scanner</h3></div><code>/trader-scanner</code></div><div class="kv"><div><small>สินทรัพย์</small><b>${esc(A.symbol)}</b></div><div><small>ราคาล่าสุด</small><b>${fmtUSD(livePx)}</b></div></div><p class="note" style="margin:0">รอบข้อมูล ${esc(A.session_date)} · โหมด ${esc(A.plan_mode)}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">2</span><h3>News Monitor</h3></div><code>/trader-news</code></div><ul class="sklist scroll-sm">${(nw?.items||[]).slice(0,3).map(it=>`<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a><span class="sub">${esc(it.source)}</span></li>`).join('')||'<li style="color:var(--dim)">ไม่มีข่าวใหม่ 72 ชม.</li>'}</ul></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">3</span><h3>Entry Timer</h3></div><code>/trader-entry</code></div><div class="kv"><div><small>สถานะ</small><b>${esc(S.entry?.data?.status||A.plan_mode)}</b></div><div><small>จุดเข้าอ้างอิง</small><b>${fmtUSD(ex?.entry||livePx)}</b></div></div><p class="note" style="margin:0">${esc(S.entry?.data?.reason||'อ้างอิงราคาตลาดจริงล่าสุด')}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">4</span><h3>Exit Planner</h3></div><code>/trader-exit</code></div><div class="kv"><div><small>Stop-Loss</small><b style="color:var(--co)">${fmtUSD(ex?.stop)}</b></div><div><small>Target (1R)</small><b style="color:var(--li)">${fmtUSD(ex?.target)}</b></div><div><small>เสี่ยง/หน่วย</small><b>${fmtUSD(ex?.risk_per_share)}</b></div><div><small>กฎ Stop</small><b>${esc(ex?.stop_rule||'—')}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">5</span><h3>Time Machine</h3></div><code>/trader-timemachine</code></div>${pT!=null?`<div class="oddsbar"><i style="width:${pT}%;background:var(--li)"></i><i style="width:${pS}%;background:var(--co)"></i><i style="width:${pC||0}%;background:var(--dim)"></i></div><div class="oddslegend"><span style="color:var(--li)">เป้าก่อน ${pT}%</span><span style="color:var(--co)">Stop ก่อน ${pS}%</span><span>ปิด ${pC}%</span></div>`:''}<p class="note" style="margin:0;color:var(--ink)">${esc(tm?.verdict||S.timemachine?.error||'จำลอง 10,000 รอบ')}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">6</span><h3>Budget Manager</h3></div><code>/trader-budget</code></div><div class="kv"><div><small>ขนาดที่แนะนำ</small><b style="color:var(--cy)">${sz?.qty!=null?sz.qty+' หน่วย':'—'}</b></div><div><small>มูลค่า / Max Loss</small><b>${fmtUSD(sz?.cost)} / ${fmtUSD(sz?.max_loss)}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">7</span><h3>Risk Manager</h3></div><code>/trader-risk</code></div><div class="kv"><div><small>ผลตรวจสอบ</small><b style="color:${r0?.verdict==='PASS'?'var(--li)':'var(--co)'}">${esc(r0?.verdict||'—')}</b></div><div><small>เงินสดคงเหลือ</small><b>${fmtUSD(rk?.cash_after)}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">8</span><h3>Order Executor</h3></div><code>/trader-broker</code></div><div class="ticket-box"><div><b>IC Markets (cTrader · PAPER)</b></div><div style="margin-top:4px">${esc(tk?.plain||'รอสร้างตั๋ว')}</div><div class="yes-banner">ยังไม่ส่ง · ต้องพิมพ์ yes ก่อนเสมอ</div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">9</span><h3>Price Alerts</h3></div><code>/trader-alerts</code></div><ul class="sklist">${(al?.rules||[]).map(r=>`<li><b>${esc(r.label||r.kind||r.id)}</b><span class="sub">${r.price!=null?fmtUSD(r.price):''}${r.at?' · '+esc(r.at):''}</span></li>`).join('')||'<li style="color:var(--dim)">ตั้งแจ้งเตือน Stop / Target อัตโนมัติ</li>'}</ul></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">10</span><h3>${k==='bitcoin'?'BTC ETF & Funding':'Gold ETF & Macro'}</h3></div><code>${k==='bitcoin'?'/trader-btc-analyst':'/trader-gold-analyst'}</code></div><div class="kv"><div><small>${k==='bitcoin'?'IBIT / Funding 8h':'GLD / DXY'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.ibit?.price)} · ${anData?.funding?.current_pct??'—'}%`:`${fmtUSD(anData?.gld?.price)} · ${anData?.dxy?.price??'—'}`}</b></div><div><small>${k==='bitcoin'?'FBTC / GBTC':'IAU / US10Y'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.fbtc?.price)} / ${fmtUSD(anData?.gbtc?.price)}`:`${fmtUSD(anData?.iau?.price)} / ${anData?.us10y?.price??'—'}%`}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">11</span><h3>${k==='bitcoin'?'Whale Tracker (MSTR)':'Gold Whale (GLD)'}</h3></div><code>${k==='bitcoin'?'/trader-whale':'/trader-gold-whale'}</code></div><p class="note" style="margin:0;color:var(--ink)">${esc(whaleData?.alerts?.[0]?.title||'ปกติ')} — ${esc(whaleData?.alerts?.[0]?.detail||'')}</p></article>`
+    ];
+    room11=`<section class="band"><div class="wrap"><h2>ผลวิเคราะห์ครบทั้ง 11 สกิล (${esc(A.symbol)})</h2><p class="lead">9 สกิลเทรดต้นฉบับ + 2 สกิลเฉพาะ${k==='bitcoin'?'บิตคอยน์':'ทองคำ'} · อ้างอิงราคาตลาดจริงล่าสุด</p><div class="skgrid">${skCards.join('')}</div></div></section>`;
+  }
+
   return `<header class="band hero"><div class="wrap" style="display:block">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
       <div>
@@ -910,8 +935,9 @@ function roomHTML(k,live){
       <div style="--c:var(--r)"><b>แดง · เสี่ยงขาย</b><span>แรงขายหรือวอลุ่มผิดปกติ เตรียมแผนออก</span></div>
       <div style="--c:var(--k)"><b>ยืนยัน · ขายจริง</b><span>มีเอกสาร SEC ทางการ ยืนยันแล้ว สร้างตั๋วรอตอบ yes</span></div>
     </div>
-    <p class="note" style="margin-top:12px">${live?`<span class="pill pass">ข้อมูลสาธารณะจริง · อัปเดตเมื่อ ${esc((live.generated_at||'').slice(0,19).replace('T',' '))} UTC</span>`:'<span class="pill info"><span class="loader"></span> กำลังดึงข้อมูลจริงจาก repo...</span>'}</p>
+    <p class="note" style="margin-top:12px">${live?`<span class="pill pass">ข้อมูลสาธารณะจริง · อัปเดตเมื่อ ${esc((live.generated_at||'').slice(0,19).replace('T',' '))} UTC</span>`:'<span class="pill info"><span class="loader"></span> กำลังดึงข้อมูลจริงครบ 11 สกิล...</span>'}</p>
   </div></header>
+  ${room11}
   <section class="band"><div class="wrap"><h2>แจ้งเตือนวาฬ / สถาบัน (แทน Pelosi)</h2><p class="lead">${esc(R.whale[1])}</p><ol class="feed" style="margin-top:16px">${alertItems}</ol>${secBlock}</div></section>
   <section class="band section-alt"><div class="wrap"><h2>แผง Analyst เฉพาะสินทรัพย์ (แทน Earnings Analyst)</h2><div class="panels">${panels}</div></div></section>
   <section class="band"><div class="wrap"><h2>แผนออเดอร์ Paper Trading (อ้างอิงราคาตลาดจริง · รอตอบ yes)</h2><p class="lead">คำนวณจากราคาตลาดจริงล่าสุด · ผ่าน /trader-risk แล้วเท่านั้น และไม่ส่งจนกว่าคุณพิมพ์ yes</p><div class="orders">${liveOrders.map(o=>`<div class="order glass"><strong>${esc(o[0])}</strong><span class="w">รอ yes</span><span class="s">${esc(o[1])}</span></div>`).join('')}</div></div></section>`;
