@@ -1174,8 +1174,8 @@ const dirNext=document.getElementById('dir-next');
 async function loadDirectory(){
   const params=new URLSearchParams({page:String(dirState.page),limit:'60'});
   if(dirState.q.trim())params.set('q',dirState.q.trim());
-  if(dirState.mode==='hits')params.set('only_hits','1');
-  else if(dirState.mode!=='all')params.set('setup',dirState.mode);
+  if(dirState.onlyHits)params.set('only_hits','1');
+  if(dirState.setups&&dirState.setups.size)params.set('setup',[...dirState.setups].join(','));
   dirBody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:24px"><span class="loader"></span> กำลังโหลดรายชื่อหุ้น...</td></tr>';
   try{
     const res=await fetch('/api/stocks?'+params.toString());
@@ -1183,7 +1183,7 @@ async function loadDirectory(){
     const d=await res.json();
     dirState.loaded=true;
     dirState.pages=d.pages;
-    dirLead.textContent=`มีหุ้นสหรัฐทั้งหมด ${d.universe_total.toLocaleString('en-US')} ตัว (จาก Nasdaq Trader) · ติดสแกนเด่น ${d.hits_featured} ตัว · คลิกหุ้นตัวไหนก็ได้เพื่อรันครบ 11 สกิลทันที`;
+    dirLead.textContent=`มีหุ้นสหรัฐทั้งหมด ${d.universe_total.toLocaleString('en-US')} ตัว (จาก Nasdaq Trader) · ติดสแกนเด่น ${d.hits_featured} ตัว · เลือกหลายปุ่มกรองพร้อมกันได้ · คลิกหุ้นตัวไหนก็ได้เพื่อรันครบ 11 สกิลทันที`;
     dirInfo.textContent=`แสดงหน้า ${d.page} / ${d.pages} (พบ ${d.total.toLocaleString('en-US')} ตัว)`;
     dirPrev.disabled=d.page<=1;
     dirNext.disabled=d.page>=d.pages;
@@ -1191,7 +1191,7 @@ async function loadDirectory(){
       dirBody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:24px">ไม่พบหุ้นที่ตรงกับเงื่อนไข</td></tr>';
       return;
     }
-    dirBody.innerHTML=d.items.map(r=>`<tr>
+    dirBody.innerHTML=d.items.map(r=>`<tr data-open-sym="${esc(r.symbol)}" style="cursor:pointer">
       <td><b class="mono" style="color:var(--cy);font-size:15px">${esc(r.symbol)}</b></td>
       <td>${esc(r.name)}</td>
       <td class="numcol">${r.price!=null?fmtUSD(r.price):'—'}</td>
@@ -1205,14 +1205,34 @@ async function loadDirectory(){
   }
 }
 
+function syncDirChips(){
+  const isAll=!dirState.onlyHits&&(!dirState.setups||dirState.setups.size===0);
+  document.querySelectorAll('.dir-tools .chip').forEach(x=>{
+    const k=x.dataset.dir;
+    const on=k==='all'?isAll:(k==='hits'?!!dirState.onlyHits:(dirState.setups&&dirState.setups.has(k)));
+    x.setAttribute('aria-pressed',on?'true':'false');
+  });
+}
+
 let dirTimer=null;
 document.getElementById('dir-q').addEventListener('input',e=>{
   dirState.q=e.target.value;dirState.page=1;
   clearTimeout(dirTimer);dirTimer=setTimeout(loadDirectory,180);
 });
 document.querySelectorAll('.dir-tools .chip').forEach(b=>b.addEventListener('click',()=>{
-  dirState.mode=b.dataset.dir;dirState.page=1;
-  document.querySelectorAll('.dir-tools .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));
+  const k=b.dataset.dir;
+  if(!dirState.setups)dirState.setups=new Set();
+  if(k==='all'){
+    dirState.onlyHits=false;
+    dirState.setups.clear();
+  }else if(k==='hits'){
+    dirState.onlyHits=!dirState.onlyHits;
+  }else{
+    if(dirState.setups.has(k))dirState.setups.delete(k);
+    else dirState.setups.add(k);
+  }
+  dirState.page=1;
+  syncDirChips();
   loadDirectory();
 }));
 dirPrev.addEventListener('click',()=>{if(dirState.page>1){dirState.page--;loadDirectory()}});

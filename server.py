@@ -508,7 +508,9 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             if only_hits:
                 filtered = [r for r in filtered if r["hit"]]
             if setup:
-                filtered = [r for r in filtered if setup in r["setups"]]
+                wanted = [s.strip() for s in setup.split(",") if s.strip()]
+                if wanted:
+                    filtered = [r for r in filtered if any(w in r["setups"] for w in wanted)]
             if q:
                 # Exact ticker prefix matches first, then substring in symbol or name
                 starts = [r for r in filtered if r["symbol"].lower().startswith(q)]
