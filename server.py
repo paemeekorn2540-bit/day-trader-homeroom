@@ -23,9 +23,23 @@ import urllib.request
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
-SKILL_REPO = Path("/home/antigravity/paemeekorn2540-bit/day-trader-skill")
-BTC_REPO = Path("/home/antigravity/paemeekorn2540-bit/day-trader-bitcoin")
-GOLD_REPO = Path("/home/antigravity/paemeekorn2540-bit/day-trader-gold-cfd")
+
+def _find_repo(env_key, name):
+    env_val = os.environ.get(env_key, "").strip()
+    if env_val:
+        return Path(env_val)
+    for cand in (
+        ROOT.parent / name,
+        ROOT / name,
+        Path("/home/antigravity/paemeekorn2540-bit") / name,
+    ):
+        if cand.exists():
+            return cand
+    return ROOT.parent / name
+
+SKILL_REPO = _find_repo("DAYTRADER_SKILL_REPO", "day-trader-skill")
+BTC_REPO = _find_repo("DAYTRADER_BTC_REPO", "day-trader-bitcoin")
+GOLD_REPO = _find_repo("DAYTRADER_GOLD_REPO", "day-trader-gold-cfd")
 TRADER_DIR = ROOT / "trader"
 UNIVERSE_FILE = TRADER_DIR / "universe.txt"
 HOMEROOM_HTML = ROOT / "Homeroom.html"
