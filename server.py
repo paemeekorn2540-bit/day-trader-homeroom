@@ -109,6 +109,34 @@ def _scan_mtime():
     )
 
 
+_CHINA_TICKERS = {
+    "BABA", "PDD", "JD", "BIDU", "NIO", "XPEV", "LI", "FUTU", "TCOM", "NTES", "BILI", "BEKE",
+    "ZTO", "YUMC", "HTHT", "MNSO", "TAL", "EDU", "VIPS", "QFIN", "TIGR", "IQ", "WB", "ATHM",
+    "BZ", "DADA", "DQ", "FINV", "GDS", "GOTU", "HUYA", "JKS", "KC", "LU", "MOMO", "NOAH",
+    "RLX", "SINA", "SOHU", "TUYA", "VNET", "XNET", "YMM", "YSG", "ZH", "ZK", "ZLAB", "BGNE",
+    "LEGN", "HCM", "BZUN", "CD", "CHA", "DAO", "DOYU", "EH", "GHG", "IMAB", "JFIN", "KNDI",
+    "LX", "NIU", "QD", "RERE", "SFUN", "STG", "TOUR", "UXIN", "VIOT", "WDH", "YRD", "AMTD",
+    "ATAT", "CHSN", "DDL", "DSWL", "FANH", "FENG", "GTEC", "HOLO", "JG", "PONY", "WRD",
+    "DIDIY", "LKNCY", "TME", "YY", "JOYY",
+    # China & Hong Kong ETFs tradable on Webull
+    "KWEB", "FXI", "MCHI", "ASHR", "ASHS", "YINN", "YANG", "CWEB", "CHIQ", "GXC", "CXSE",
+    "KBA", "CNYA", "PGJ", "EWH", "FLCH", "FLHK", "CHAU", "CHAD", "KALL", "KFYP", "CNXT", "ECNS",
+}
+_CHINA_NAME_RE = re.compile(
+    r"\b(china|chinese|hong kong|hang seng|shanghai|shenzhen|beijing|guangzhou|csi 300|ftse china|msci china|golden dragon|h-shares)\b",
+    re.I,
+)
+_EX_CHINA_RE = re.compile(r"\bex[\s-]*china\b", re.I)
+
+
+def _is_china_stock(symbol, name):
+    if symbol in _CHINA_TICKERS:
+        return True
+    if name and _CHINA_NAME_RE.search(name) and not _EX_CHINA_RE.search(name):
+        return True
+    return False
+
+
 def load_universe():
     global _UNIVERSE_CACHE, _UNIVERSE_MTIME
     mt = _scan_mtime()
@@ -132,6 +160,7 @@ def load_universe():
                 rows.append({
                     "symbol": sym,
                     "name": name,
+                    "market": "china" if _is_china_stock(sym, name) else "us",
                     "hit": bool(h),
                     "featured": bool(h and h.get("featured")),
                     "price": h["price"] if h else None,
@@ -618,6 +647,9 @@ class HomeroomHandler(BaseHTTPRequestHandler):
         if path in ("/api/stocks", "/api/directory"):
             rows = load_universe()
             q = (qs.get("q", [""])[0]).strip().lower()
+            market = (qs.get("market", ["all"])[0]).strip().lower()
+            if market not in ("all", "us", "china"):
+                market = "all"
             only_hits = qs.get("only_hits", ["0"])[0] in ("1", "true", "yes")
             only_scanned = qs.get("only_scanned", ["0"])[0] in ("1", "true", "yes")
             setup = (qs.get("setup", [""])[0]).strip()
@@ -645,7 +677,12 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             except ValueError:
                 page, limit = 1, 60
 
-            filtered = rows
+            us_total = sum(1 for r in rows if r.get("market") == "us")
+            china_total = sum(1 for r in rows if r.get("market") == "china")
+            china_hits = sum(1 for r in rows if r.get("market") == "china" and r.get("hit"))
+
+            market_rows = rows if market == "all" else [r for r in rows if r.get("market") == market]
+            filtered = market_rows
             if only_hits:
                 filtered = [r for r in filtered if r.get("featured")]
             if only_scanned:
@@ -672,13 +709,17 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             total = len(filtered)
             start = (page - 1) * limit
             items = filtered[start : start + limit]
-            combos = _compute_combos(rows)
+            combos = _compute_combos(market_rows)
             return self._send_json({
                 "total": total,
+                "market": market,
                 "universe_total": len(rows),
-                "hits_featured": sum(1 for r in rows if r.get("featured")),
-                "hits_scanned": sum(1 for r in rows if r.get("hit")),
-                "overlap_count": sum(1 for r in rows if len(r.get("setups") or []) >= 2),
+                "us_total": us_total,
+                "china_total": china_total,
+                "china_hits": china_hits,
+                "hits_featured": sum(1 for r in market_rows if r.get("featured")),
+                "hits_scanned": sum(1 for r in market_rows if r.get("hit")),
+                "overlap_count": sum(1 for r in market_rows if len(r.get("setups") or []) >= 2),
                 "combos": combos,
                 "match": match_mode,
                 "page": page,

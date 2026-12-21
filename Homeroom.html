@@ -537,11 +537,18 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
 <div class="view" id="v-directory">
 <section class="band"><div class="wrap">
   <span class="tag">Nasdaq Trader Universe · ดึงจาก trader-scanner/scan.py universe</span>
-  <h1>รายชื่อหุ้นสหรัฐที่สามารถดูได้ทั้งหมด</h1>
-  <p class="lead" id="dir-lead">กำลังโหลดรายชื่อหุ้นสหรัฐ...</p>
+  <h1>รายชื่อหุ้นทั้งหมด (Webull · สหรัฐ &amp; จีน)</h1>
+  <p class="lead" id="dir-lead">กำลังโหลดรายชื่อหุ้น...</p>
+
+  <div id="dir-market-tabs" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px">
+    <span style="font-size:12.5px;color:var(--dim)">หมวดตลาด (Webull):</span>
+    <button class="chip" type="button" data-market="all" aria-pressed="true" id="dir-mkt-all">ทั้งหมด (สหรัฐ + จีน)</button>
+    <button class="chip" type="button" data-market="us" aria-pressed="false" id="dir-mkt-us">รายชื่อหุ้นสหรัฐ (US)</button>
+    <button class="chip" type="button" data-market="china" aria-pressed="false" id="dir-mkt-china">รายชื่อหุ้นจีน / ฮ่องกง (ADR &amp; ETF)</button>
+  </div>
 
   <div class="dir-tools">
-    <input id="dir-q" type="search" placeholder="ค้นหาชื่อย่อหรือชื่อบริษัท เช่น NVDA, Apple, Tesla..." aria-label="ค้นหาหุ้น">
+    <input id="dir-q" type="search" placeholder="ค้นหาชื่อย่อหรือชื่อบริษัท เช่น NVDA, BABA, PDD, Tesla..." aria-label="ค้นหาหุ้น">
     <button class="chip" data-dir="all" aria-pressed="true">ทั้งหมด</button>
     <button class="chip multi" data-dir="hits" aria-pressed="false">ติดสแกนเด่น (40 ตัว)</button>
     <button class="chip multi" data-dir="scanned" aria-pressed="false">ติดสแกนทั้งหมด</button>
@@ -1406,7 +1413,7 @@ list.addEventListener('click',e=>{const b=e.target.closest('.cp');if(b)copy(b,b.
 document.getElementById('cp-cmds').addEventListener('click',e=>copy(e.currentTarget,document.getElementById('cmdtext').textContent));
 
 /* ===================== LIVE DIRECTORY (5,904 US STOCKS + VENN INTERSECTION) ===================== */
-let dirState={q:'',onlyHits:false,onlyScanned:false,minSetups:0,rsi:'',match:'all',setups:new Set(),page:1,pages:1,loaded:false,combos:[]};
+let dirState={q:'',market:'all',onlyHits:false,onlyScanned:false,minSetups:0,rsi:'',match:'all',setups:new Set(),page:1,pages:1,loaded:false,combos:[]};
 const dirBody=document.querySelector('#dirtbl tbody');
 const dirLead=document.getElementById('dir-lead');
 const dirInfo=document.getElementById('dir-info');
@@ -1418,9 +1425,11 @@ const dirMatchAll=document.getElementById('dir-match-all');
 const dirMatchAny=document.getElementById('dir-match-any');
 const SN_SHORT={breakout_20d:'ทะลุ 20 วัน',reclaim_ma20:'กลับเหนือ MA20',bull_flag:'ธงขาขึ้น',oversold:'RSI < 30',oversold_bounce:'เด้งจากขายมากเกิน'};
 const RSI_LABELS={gt50:'RSI > 50','50-65':'RSI 50–65','45-65':'RSI 45–65',lt30:'RSI < 30',gt70:'RSI > 70'};
+const MKT_LABELS={all:'ทั้งหมด (Webull)',us:'หุ้นสหรัฐ',china:'หุ้นจีน (ADR & ETF)'};
 
 function renderDirVenn(d){
   const parts=[];
+  if(dirState.market!=='all')parts.push(MKT_LABELS[dirState.market]||dirState.market);
   if(dirState.onlyHits)parts.push('ติดสแกนเด่น (40)');
   if(dirState.onlyScanned)parts.push(`ติดสแกนทั้งหมด (${d.hits_scanned})`);
   if(dirState.minSetups>=2)parts.push('จุดตัด ≥ 2 หมวด');
@@ -1441,11 +1450,11 @@ function renderDirVenn(d){
   }else if(d.total===0&&dirState.match==='all'&&parts.length>=2){
     emptyNote=`<div class="venn-empty">ไม่มีหุ้นที่ซ้อนกันครบทุกวงกลมที่คุณติ๊กในวันนี้ — ลองกดจุดตัดที่มีหุ้นจริงด้านล่าง หรือสลับเป็นโหมดรวม (OR) ครับ</div>`;
   }
-  dirCombos.innerHTML=`<span style="font-size:12px;color:var(--dim)">จุดตัดที่มีหุ้นจริงวันนี้:</span>${btns||'<span style="font-size:12px;color:var(--dim)">ไม่มีรายการซ้อนกัน</span>'}${emptyNote}`;
+  dirCombos.innerHTML=`<span style="font-size:12px;color:var(--dim)">จุดตัดที่มีหุ้นจริงวันนี้:</span>${btns||'<span style="font-size:12px;color:var(--dim)">ไม่มีรายการซ้อนกันในหมวดนี้</span>'}${emptyNote}`;
 }
 
 async function loadDirectory(){
-  const params=new URLSearchParams({page:String(dirState.page),limit:'60',match:dirState.match});
+  const params=new URLSearchParams({page:String(dirState.page),limit:'60',match:dirState.match,market:dirState.market});
   if(dirState.q.trim())params.set('q',dirState.q.trim());
   if(dirState.onlyHits)params.set('only_hits','1');
   if(dirState.onlyScanned)params.set('only_scanned','1');
@@ -1464,7 +1473,13 @@ async function loadDirectory(){
     dirState.loaded=true;
     dirState.pages=d.pages;
     dirState.combos=d.combos||[];
-    dirLead.textContent=`หุ้นสหรัฐทั้งหมด ${d.universe_total.toLocaleString('en-US')} ตัว · ติดสแกนเต็ม ${d.hits_scanned} ตัว (เด่น ${d.hits_featured} ตัว · ซ้อนกัน ≥2 หมวด ${d.overlap_count} ตัว) · ติ๊กหลายกล่องพร้อมกันได้`;
+    const mAll=document.getElementById('dir-mkt-all');
+    const mUs=document.getElementById('dir-mkt-us');
+    const mCn=document.getElementById('dir-mkt-china');
+    if(mAll&&d.universe_total!=null)mAll.textContent=`ทั้งหมด (${d.universe_total.toLocaleString('en-US')})`;
+    if(mUs&&d.us_total!=null)mUs.textContent=`รายชื่อหุ้นสหรัฐ (${d.us_total.toLocaleString('en-US')})`;
+    if(mCn&&d.china_total!=null)mCn.textContent=`รายชื่อหุ้นจีน / ADR (${d.china_total.toLocaleString('en-US')} · ติดสแกน ${d.china_hits||0})`;
+    dirLead.textContent=`หุ้นทั้งหมดบน Webull ${d.universe_total.toLocaleString('en-US')} ตัว (หุ้นสหรัฐ ${(d.us_total||0).toLocaleString('en-US')} · หุ้นจีน ${(d.china_total||0).toLocaleString('en-US')}) · หมวดนี้ติดสแกน ${d.hits_scanned} ตัว · ซ้อนกัน ≥2 หมวด ${d.overlap_count} ตัว`;
     dirInfo.textContent=`แสดงหน้า ${d.page} / ${d.pages} (พบ ${d.total.toLocaleString('en-US')} ตัว)`;
     dirPrev.disabled=d.page<=1;
     dirNext.disabled=d.page>=d.pages;
@@ -1474,7 +1489,7 @@ async function loadDirectory(){
       return;
     }
     dirBody.innerHTML=d.items.map(r=>`<tr data-open-sym="${esc(r.symbol)}" style="cursor:pointer">
-      <td><b class="mono" style="color:var(--cy);font-size:15px">${esc(r.symbol)}</b>${r.featured?' <span class="pill pass" style="font-size:10px;padding:1px 6px">TOP 40</span>':''}</td>
+      <td><b class="mono" style="color:var(--cy);font-size:15px">${esc(r.symbol)}</b>${r.market==='china'?' <span class="pill" style="font-size:10px;padding:1px 6px;border-color:var(--am);color:var(--am)">จีน</span>':''}${r.featured?' <span class="pill pass" style="font-size:10px;padding:1px 6px">TOP 40</span>':''}</td>
       <td>${esc(r.name)}</td>
       <td class="numcol">${r.price!=null?fmtUSD(r.price):'—'}</td>
       <td class="numcol">${r.rsi!=null?r.rsi:'—'}</td>
@@ -1489,6 +1504,9 @@ async function loadDirectory(){
 
 function syncDirChips(){
   const isAll=!dirState.onlyHits&&!dirState.onlyScanned&&dirState.minSetups<2&&dirState.setups.size===0&&!dirState.rsi;
+  document.querySelectorAll('#dir-market-tabs .chip').forEach(x=>{
+    x.setAttribute('aria-pressed',x.dataset.market===dirState.market?'true':'false');
+  });
   document.querySelectorAll('.dir-tools .chip').forEach(x=>{
     const k=x.dataset.dir;
     let on=false;
@@ -1510,6 +1528,12 @@ let dirTimer=null;
 document.getElementById('dir-q').addEventListener('input',e=>{
   dirState.q=e.target.value;dirState.page=1;
   clearTimeout(dirTimer);dirTimer=setTimeout(loadDirectory,180);
+});
+document.getElementById('dir-market-tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-market]');if(!b)return;
+  dirState.market=b.dataset.market;
+  if(dirState.market==='china'){dirState.onlyHits=false;}
+  dirState.page=1;syncDirChips();loadDirectory();
 });
 document.querySelectorAll('.dir-tools .chip').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.dir;
@@ -1533,8 +1557,13 @@ document.getElementById('dir-rsi-tools').addEventListener('click',e=>{
   syncDirChips();loadDirectory();
 });
 document.getElementById('dir-preset-starter').addEventListener('click',()=>{
-  dirState.onlyHits=true;dirState.onlyScanned=false;dirState.minSetups=0;
-  dirState.setups=new Set(['reclaim_ma20']);dirState.match='all';dirState.rsi='50-65';dirState.page=1;
+  if(dirState.market==='china'){
+    dirState.onlyHits=false;dirState.onlyScanned=true;dirState.minSetups=0;
+    dirState.setups=new Set();dirState.match='all';dirState.rsi='50-65';dirState.page=1;
+  }else{
+    dirState.onlyHits=true;dirState.onlyScanned=false;dirState.minSetups=0;
+    dirState.setups=new Set(['reclaim_ma20']);dirState.match='all';dirState.rsi='50-65';dirState.page=1;
+  }
   syncDirChips();loadDirectory();
 });
 dirMatchAll.addEventListener('click',()=>{dirState.match='all';dirState.page=1;syncDirChips();loadDirectory();});
