@@ -481,39 +481,43 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
 <body>
 
 <nav><div class="wrap">
-  <a href="#home" class="brand"><span class="orb"></span>Day Trader <i>Homeroom</i></a>
+  <a href="#home" class="brand"><span class="orb"></span>ห้องเทรด <i>เดย์เทรด</i></a>
   <a href="#home" class="navlink" data-v="home">หน้าหลัก</a>
   <a href="#stocks" class="navlink" data-v="stocks">หุ้นสหรัฐ (11 สกิล)</a>
   <a href="#directory" class="navlink" data-v="directory">รายชื่อหุ้น (5,904)</a>
-  <a href="#bitcoin" class="navlink" data-v="bitcoin">Bitcoin</a>
+  <a href="#directory" class="navlink" id="nav-china" onclick="openChinaDir(event)">หุ้นจีน (83)</a>
+  <a href="#bitcoin" class="navlink" data-v="bitcoin">บิตคอยน์</a>
   <a href="#gold" class="navlink" data-v="gold">ทองคำ CFD</a>
-  <a href="#planner" class="navlink" data-v="planner">วางแผน & Journal</a>
+  <a href="#planner" class="navlink" data-v="planner">วางแผน &amp; บันทึกเทรด</a>
   <button class="theme-btn" id="theme-toggle" type="button" aria-label="สลับธีมมืดหรือสว่าง">ธีม: มืด</button>
 </div></nav>
 <div class="telemetry"><div class="wrap">
-  <span class="live-dot">SYSTEM ONLINE</span>
+  <span class="live-dot">ระบบออนไลน์</span>
   <span class="sep">|</span>
-  <span>PAPER MODE DEFAULT · YES-GATE ACTIVE</span>
+  <span>โหมดจำลอง (ค่าเริ่มต้น) · ต้องยืนยันก่อนส่งทุกออเดอร์</span>
   <span class="sep">|</span>
-  <span>QUICK JUMP:</span>
+  <span>เปิดด่วน:</span>
   <button type="button" data-open-sym="TSLA">TSLA</button>
   <button type="button" data-open-sym="NVDA">NVDA</button>
   <button type="button" data-open-sym="AAPL">AAPL</button>
   <button type="button" data-open-sym="AMD">AMD</button>
+  <button type="button" data-open-sym="PDD">PDD</button>
+  <button type="button" data-open-sym="BABA">BABA</button>
   <button type="button" onclick="location.hash='#bitcoin'">BTC-USD</button>
   <button type="button" onclick="location.hash='#gold'">XAUUSD</button>
-  <button type="button" onclick="location.hash='#planner'">Compound / Journal</button>
+  <button type="button" onclick="openChinaDir(event)">หุ้นจีนทั้งหมด</button>
+  <button type="button" onclick="location.hash='#planner'">วางแผน / บันทึกเทรด</button>
 </div></div>
 
 <!-- ===================== VIEW: HOME ===================== -->
 <div class="view" id="v-home">
 <header class="band hero"><div class="wrap">
   <div>
-    <span class="tag">3 ห้องแยก repo เด็ดขาด · Paper trading เป็นค่าเริ่มต้น · ทุกออเดอร์ต้องตอบ yes</span>
-    <h1>ศูนย์ควบคุม Day Trader รวมทุกห้องไว้ที่เดียว</h1>
-    <p class="lead">เรียกดูหุ้นสหรัฐได้ครบทั้ง 11 สกิลต้นฉบับจาก <code>day-trader-skill</code> พร้อมค้นหาจากรายชื่อหุ้นสหรัฐ 5,904 ตัว และติดตามแจ้งเตือนจากทั้ง 3 ห้อง</p>
+    <span class="tag">3 ห้องแยกอิสระ · โหมดจำลองเป็นค่าเริ่มต้น · ทุกออเดอร์ต้องยืนยัน</span>
+    <h1>ศูนย์ควบคุมการเทรด รวมทุกห้องไว้ที่เดียว</h1>
+    <p class="lead">วิเคราะห์หุ้นสหรัฐและหุ้นจีนบน Webull ครบ 11 สกิล พร้อมค้นหาจากรายชื่อหุ้น 5,904 ตัว และติดตามบิตคอยน์กับทองคำแบบเรียลไทม์</p>
     <form class="quickbar" id="home-launch">
-      <input id="home-sym" type="text" placeholder="พิมพ์ชื่อหุ้น เช่น TSLA, NVDA, AAPL" aria-label="ชื่อหุ้นสหรัฐ">
+      <input id="home-sym" type="text" placeholder="พิมพ์ชื่อหุ้น เช่น TSLA, NVDA, PDD, BABA" aria-label="ชื่อหุ้น">
       <button class="btn" type="submit">วิเคราะห์ครบ 11 สกิล</button>
       <a class="btn-ghost" href="#directory">ดูรายชื่อหุ้นทั้งหมด →</a>
     </form>
@@ -522,13 +526,13 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
   <div class="feedbox glass">
     <div class="feedhead"><strong>ฟีดแจ้งเตือนรวม</strong><div class="lv" id="lvf"></div></div>
     <ol class="feed" id="feed"></ol>
-    <p class="note">ผลสแกนหุ้นสหรัฐเป็นข้อมูลจริงจาก <code>/trader-scanner</code> · รายการห้อง Bitcoin และทองคำยังเป็นข้อมูลตัวอย่าง</p>
+    <p class="note">ผลสแกนหุ้นเป็นข้อมูลจริงจากตัวสแกนตลาด · ห้องบิตคอยน์และทองคำเชื่อมราคาตลาดจริง</p>
   </div>
 </div></header>
 
 <section class="band"><div class="wrap">
   <h2>เลือกห้องเทรด</h2>
-  <p class="lead">หุ้นสหรัฐใช้ 11 สกิลต้นฉบับครบชุด ส่วนห้อง Bitcoin และทองคำโคลนแยก repo แล้วแทนที่ 2 สกิล (Pelosi และ Earnings Analyst) ด้วยตัวติดตามวาฬและแผง Analyst เฉพาะสินทรัพย์</p>
+  <p class="lead">หุ้นสหรัฐและหุ้นจีน ADR ใช้ 11 สกิลต้นฉบับครบชุด ส่วนห้องบิตคอยน์และทองคำแยกชุดสกิลเฉพาะทาง (ติดตามวาฬและกองทุน ETF)</p>
   <div class="rooms" id="rooms"></div>
 </div></section>
 </div>
@@ -536,8 +540,8 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
 <!-- ===================== VIEW: DIRECTORY ===================== -->
 <div class="view" id="v-directory">
 <section class="band"><div class="wrap">
-  <span class="tag">Nasdaq Trader Universe · ดึงจาก trader-scanner/scan.py universe</span>
-  <h1>รายชื่อหุ้นทั้งหมด (Webull · สหรัฐ &amp; จีน)</h1>
+  <span class="tag">ฐานข้อมูลตลาดหุ้นสหรัฐ &amp; จีน (Webull) · สแกน 5,904 ตัว</span>
+  <h1>รายชื่อหุ้นทั้งหมด (สหรัฐ &amp; จีน · Webull)</h1>
   <p class="lead" id="dir-lead">กำลังโหลดรายชื่อหุ้น...</p>
 
   <div id="dir-market-tabs" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 10px">
@@ -820,39 +824,39 @@ python3 trader-broker/ticket.py show</pre>
 <!-- ===================== VIEW: PLANNER & JOURNAL ===================== -->
 <div class="view" id="v-planner">
 <section class="band"><div class="wrap">
-  <span class="tag">Compound Growth · Money Management · Persistent Journal</span>
-  <h1>วางแผนพอร์ตทบต้น & Trading Journal</h1>
-  <p class="lead">คำนวณระยะเวลาปั้นพอร์ตแบบตรงไปตรงมาตามงบ ความเสี่ยง (%) อัตราชนะ และ R:R พร้อมบันทึกสถิติการเทรดจริงของ Webull และ IC Markets ลงเครื่อง (เก็บใน <code>trader/journal.json</code>)</p>
+  <span class="tag">แผนพอร์ตทบต้น · บริหารความเสี่ยง · สมุดบันทึกการเทรด</span>
+  <h1>วางแผนพอร์ตทบต้น &amp; สมุดบันทึกการเทรด</h1>
+  <p class="lead">คำนวณระยะเวลาปั้นพอร์ตแบบตรงไปตรงมาตามงบ ความเสี่ยง (%) อัตราชนะ และอัตราส่วนกำไรต่อความเสี่ยง พร้อมบันทึกสถิติการเทรดจริงของ Webull และ IC Markets ลงเครื่อง</p>
 
   <div class="glass" style="padding:18px;margin-top:16px">
-    <h2 style="margin:0 0 4px">1) วางแผนงบ & ดอกเบี้ยทบต้น (Compound Growth Planner)</h2>
-    <p class="note" style="margin:0">คำนวณจาก Expectancy จริงต่อไม้ (Win Rate × R:R − Loss Rate × 1R) ไม่ใช่การคาดเดา · รองรับทั้ง USD และ THB</p>
+    <h2 style="margin:0 0 4px">1) วางแผนงบ &amp; ดอกเบี้ยทบต้น</h2>
+    <p class="note" style="margin:0">คำนวณจากค่าคาดหวังจริงต่อไม้ (อัตราชนะ × กำไร − อัตราแพ้ × ขาดทุน) ไม่ใช่การคาดเดา · รองรับทั้งดอลลาร์และบาท</p>
     <div class="preset-row">
-      <button type="button" class="btn-ghost" id="cp-pre-5k">เป้า $1,000,000 ($5K · 1% · 1.5R)</button>
-      <button type="button" class="btn-ghost" id="cp-pre-3k">เป้า $1,000,000 ($3K · 1% · 2R)</button>
-      <button type="button" class="btn-ghost" id="cp-pre-thb">100,000 → 1,000,000 บาท (1% Risk)</button>
-      <button type="button" class="btn-ghost" id="cp-pre-journal">ดึงสถิติจริงจาก Journal</button>
+      <button type="button" class="btn-ghost" id="cp-pre-5k">เป้า $1,000,000 ($5K · เสี่ยง 1% · 1.5R)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-3k">เป้า $1,000,000 ($3K · เสี่ยง 1% · 2R)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-thb">100,000 → 1,000,000 บาท (เสี่ยง 1%)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-journal">ดึงสถิติจริงจากสมุดบันทึก</button>
     </div>
     <div class="planner-grid">
-      <div class="field"><label for="cp-cur">สกุลเงิน</label><select id="cp-cur"><option value="USD" selected>USD ($)</option><option value="THB">THB (฿)</option></select></div>
+      <div class="field"><label for="cp-cur">สกุลเงิน</label><select id="cp-cur"><option value="USD" selected>ดอลลาร์ ($)</option><option value="THB">บาท (฿)</option></select></div>
       <div class="field"><label for="cp-start">เงินทุนเริ่มต้น</label><input id="cp-start" type="number" value="5000" min="1" step="100"></div>
       <div class="field"><label for="cp-target">เป้าหมายพอร์ต</label><input id="cp-target" type="number" value="1000000" min="1" step="1000"></div>
       <div class="field"><label for="cp-risk">ความเสี่ยงต่อไม้ (%)</label><input id="cp-risk" type="number" value="1.0" min="0.1" max="20" step="0.1"></div>
-      <div class="field"><label for="cp-wr">อัตราชนะ Win Rate (%)</label><input id="cp-wr" type="number" value="52" min="1" max="99" step="0.5"></div>
-      <div class="field"><label for="cp-rr">อัตราส่วน R:R เฉลี่ย</label><input id="cp-rr" type="number" value="1.5" min="0.1" max="10" step="0.1"></div>
+      <div class="field"><label for="cp-wr">อัตราชนะ (%)</label><input id="cp-wr" type="number" value="52" min="1" max="99" step="0.5"></div>
+      <div class="field"><label for="cp-rr">อัตราส่วนกำไร/เสี่ยง (R:R)</label><input id="cp-rr" type="number" value="1.5" min="0.1" max="10" step="0.1"></div>
       <div class="field"><label for="cp-tpd">จำนวนไม้เฉลี่ยต่อวัน</label><input id="cp-tpd" type="number" value="1" min="0.1" max="20" step="0.1"></div>
-      <div class="field"><label for="cp-daysyr">วันเทรดต่อปี</label><select id="cp-daysyr"><option value="252" selected>252 วัน (หุ้นสหรัฐ)</option><option value="365">365 วัน (BTC / Gold 24 ชม.)</option></select></div>
+      <div class="field"><label for="cp-daysyr">วันเทรดต่อปี</label><select id="cp-daysyr"><option value="252" selected>252 วัน (หุ้นสหรัฐ/จีน)</option><option value="365">365 วัน (บิตคอยน์ / ทองคำ 24 ชม.)</option></select></div>
     </div>
     <div class="kpi-deck" id="cp-kpis" style="margin-top:16px"></div>
     <div id="cp-warn"></div>
     <div class="panels" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:16px">
       <figure class="chartbox glass" style="margin:0">
-        <header><strong>เส้นโค้งการเติบโตแบบทบต้น (Log Scale)</strong><span id="cp-chart-sub">แผนหลัก vs Conservative (-20%) vs Optimistic (+20%)</span></header>
+        <header><strong>เส้นโค้งการเติบโตแบบทบต้น</strong><span id="cp-chart-sub">แผนหลัก เทียบ กรณีระมัดระวัง (-20%) และ กรณีดีมาก (+20%)</span></header>
         <svg id="cp-svg" style="display:block;width:100%;height:300px" role="img" aria-label="กราฟการเติบโตแบบทบต้น"></svg>
-        <p class="note">เป็นแบบจำลองคณิตศาสตร์เพื่อวางแผนความเสี่ยง ไม่ใช่การรับประกันผลตอบแทน · เมื่อพอร์ตใหญ่ขึ้น slippage และข้อจำกัดสภาพคล่องจะสูงขึ้น</p>
+        <p class="note">เป็นแบบจำลองคณิตศาสตร์เพื่อวางแผนความเสี่ยง ไม่ใช่การรับประกันผลตอบแทน · เมื่อพอร์ตใหญ่ขึ้นความคลาดเคลื่อนของราคาและสภาพคล่องจะมีผลมากขึ้น</p>
       </figure>
       <div class="panel glass">
-        <h3>ตารางหมุดหมาย (Milestones)</h3>
+        <h3>ตารางหมุดหมายพอร์ต</h3>
         <div class="scroll"><table class="tbl" id="cp-tbl"><thead><tr><th>ระยะเวลา</th><th class="numcol">จำนวนไม้</th><th class="numcol">พอร์ตโดยประมาณ</th><th class="numcol">เสี่ยง/ไม้</th></tr></thead><tbody></tbody></table></div>
       </div>
     </div>
@@ -861,51 +865,51 @@ python3 trader-broker/ticket.py show</pre>
   <div class="glass" style="padding:18px;margin-top:20px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
       <div>
-        <h2 style="margin:0 0 4px">2) Trading Journal (Webull & IC Markets)</h2>
-        <p class="note" style="margin:0">บันทึกทุกไม้จริงหรือ Paper พร้อมคำนวณ P&L, R-Multiple, Equity Curve และ Max Drawdown อัตโนมัติ</p>
+        <h2 style="margin:0 0 4px">2) สมุดบันทึกการเทรด (Webull &amp; IC Markets)</h2>
+        <p class="note" style="margin:0">บันทึกทุกไม้ทั้งจำลองและเงินจริง พร้อมคำนวณกำไรขาดทุน, ค่า R, เส้นเติบโตพอร์ต และจุดลดลงสูงสุดอัตโนมัติ</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button type="button" class="btn-ghost" id="j-export">Export CSV</button>
+        <button type="button" class="btn-ghost" id="j-export">ส่งออกไฟล์ CSV</button>
       </div>
     </div>
 
     <form id="j-form" style="margin-top:14px">
       <div class="planner-grid">
         <div class="field"><label for="j-date">วันที่</label><input id="j-date" type="date" required></div>
-        <div class="field"><label for="j-room">ห้อง</label><select id="j-room"><option value="stocks">หุ้นสหรัฐ (Webull)</option><option value="bitcoin">Bitcoin (IC Markets)</option><option value="gold">ทองคำ CFD (IC Markets)</option></select></div>
+        <div class="field"><label for="j-room">ห้อง</label><select id="j-room"><option value="stocks">หุ้นสหรัฐ / จีน (Webull)</option><option value="bitcoin">บิตคอยน์ (IC Markets)</option><option value="gold">ทองคำ CFD (IC Markets)</option></select></div>
         <div class="field"><label for="j-broker">โบรกเกอร์</label><input id="j-broker" type="text" value="Webull" list="j-brokers"><datalist id="j-brokers"><option value="Webull"><option value="IC Markets"></datalist></div>
-        <div class="field"><label for="j-mode">โหมด</label><select id="j-mode"><option value="PAPER" selected>PAPER</option><option value="LIVE">LIVE</option></select></div>
-        <div class="field"><label for="j-sym">สัญลักษณ์</label><input id="j-sym" type="text" placeholder="TSLA, BTC-USD, XAUUSD" required></div>
-        <div class="field"><label for="j-side">ฝั่ง</label><select id="j-side"><option value="LONG">LONG (Buy)</option><option value="SHORT">SHORT (Sell)</option></select></div>
-        <div class="field"><label for="j-entry">ราคาเข้า (Entry)</label><input id="j-entry" type="number" step="any" min="0.0001" required></div>
-        <div class="field"><label for="j-stop">จุดตัดขาดทุน (Stop)</label><input id="j-stop" type="number" step="any" min="0.0001" required></div>
-        <div class="field"><label for="j-exit">ราคาออกจริง (Exit)</label><input id="j-exit" type="number" step="any" min="0.0001" required></div>
-        <div class="field"><label for="j-qty">จำนวน (หุ้น / BTC / oz)</label><input id="j-qty" type="number" step="any" min="0.0001" required></div>
-        <div class="field"><label for="j-setup">Setup / เหตุผล</label><input id="j-setup" type="text" placeholder="ORB 15m, Breakout 20d"></div>
+        <div class="field"><label for="j-mode">โหมด</label><select id="j-mode"><option value="PAPER" selected>จำลอง (Paper)</option><option value="LIVE">เงินจริง (Live)</option></select></div>
+        <div class="field"><label for="j-sym">ชื่อย่อหุ้น / สินทรัพย์</label><input id="j-sym" type="text" placeholder="TSLA, PDD, BTC-USD, XAUUSD" required></div>
+        <div class="field"><label for="j-side">ฝั่ง</label><select id="j-side"><option value="LONG">ซื้อ (Long)</option><option value="SHORT">ขาย (Short)</option></select></div>
+        <div class="field"><label for="j-entry">ราคาเข้าซื้อ</label><input id="j-entry" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-stop">จุดตัดขาดทุน</label><input id="j-stop" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-exit">ราคาออกจริง</label><input id="j-exit" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-qty">จำนวน (หุ้น / BTC / ออนซ์)</label><input id="j-qty" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-setup">กลยุทธ์ / เหตุผล</label><input id="j-setup" type="text" placeholder="ทะลุ 20 วัน, กลับเหนือ MA20"></div>
         <div class="field"><label for="j-note">บันทึกบทเรียน</label><input id="j-note" type="text" placeholder="ทำตามแผน / ใจร้อน"></div>
       </div>
-      <div class="j-preview" id="j-preview">กรอก Entry / Stop / Exit / Qty เพื่อดูตัวอย่าง R-Multiple และ P&L อัตโนมัติ</div>
+      <div class="j-preview" id="j-preview">กรอก ราคาเข้า / จุดตัดขาดทุน / ราคาออก / จำนวน เพื่อดูตัวอย่างกำไรขาดทุนและค่า R อัตโนมัติ</div>
       <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <button type="submit" class="btn">บันทึกเทรดลง Journal</button>
+        <button type="submit" class="btn">บันทึกลงสมุดเทรด</button>
         <span class="note" id="j-msg" style="margin:0"></span>
       </div>
     </form>
 
     <div class="kpi-deck" id="j-kpis" style="margin-top:16px"></div>
     <figure class="chartbox glass" style="margin:16px 0 0">
-      <header><strong>Equity Curve (Cumulative R)</strong><span id="j-chart-sub">เรียงตามลำดับวันที่เทรดจริงใน Journal</span></header>
-      <svg id="j-svg" style="display:block;width:100%;height:240px" role="img" aria-label="กราฟ Cumulative R จาก Trading Journal"></svg>
+      <header><strong>เส้นการเติบโตของพอร์ต (ค่า R สะสม)</strong><span id="j-chart-sub">เรียงตามลำดับวันที่เทรดจริงในสมุดบันทึก</span></header>
+      <svg id="j-svg" style="display:block;width:100%;height:240px" role="img" aria-label="กราฟค่า R สะสมจากสมุดบันทึกการเทรด"></svg>
     </figure>
 
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 10px" id="j-filters">
       <button type="button" class="chip" data-jf="all" aria-pressed="true">ทั้งหมด</button>
       <button type="button" class="chip" data-jf="broker:Webull" aria-pressed="false">Webull</button>
       <button type="button" class="chip" data-jf="broker:IC Markets" aria-pressed="false">IC Markets</button>
-      <button type="button" class="chip" data-jf="room:stocks" aria-pressed="false">หุ้นสหรัฐ</button>
-      <button type="button" class="chip" data-jf="room:bitcoin" aria-pressed="false">Bitcoin</button>
+      <button type="button" class="chip" data-jf="room:stocks" aria-pressed="false">หุ้นสหรัฐ / จีน</button>
+      <button type="button" class="chip" data-jf="room:bitcoin" aria-pressed="false">บิตคอยน์</button>
       <button type="button" class="chip" data-jf="room:gold" aria-pressed="false">ทองคำ CFD</button>
     </div>
-    <div class="scroll"><table class="tbl" id="j-tbl"><thead><tr><th>วันที่</th><th>ห้อง / โบรก</th><th>สินทรัพย์</th><th>ฝั่ง / โหมด</th><th class="numcol">Entry → Exit (SL)</th><th class="numcol">Qty</th><th class="numcol">P&L ($)</th><th class="numcol">R</th><th>Setup / บันทึก</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="scroll"><table class="tbl" id="j-tbl"><thead><tr><th>วันที่</th><th>ห้อง / โบรก</th><th>สินทรัพย์</th><th>ฝั่ง / โหมด</th><th class="numcol">เข้า → ออก (ตัดขาดทุน)</th><th class="numcol">จำนวน</th><th class="numcol">กำไร/ขาดทุน ($)</th><th class="numcol">ค่า R</th><th>กลยุทธ์ / บันทึก</th><th></th></tr></thead><tbody></tbody></table></div>
   </div>
 </div></section>
 </div>
@@ -1193,24 +1197,24 @@ function roomHTML(k,live){
         <p class="note">เลื่อนเมาส์บนแท่งเทียนเพื่อดู OHLCV จริง (เวลาไทย ICT)</p>
       </figure>
       <figure class="chartbox glass" style="margin:0">
-        <header><strong>Time Machine · ${esc(A.symbol)} (10,000 รอบ)</strong><span>${esc(tm?.verdict||'')}</span></header>
+        <header><strong>ไทม์แมชชีน · ${esc(A.symbol)} (10,000 รอบ)</strong><span>${esc(tm?.verdict_th||tm?.verdict||'')}</span></header>
         <div id="tm-hud-${esc(k)}">${tmHudHtml}</div>
-        <svg id="tmcv-${esc(k)}" style="display:block;width:100%;height:310px" role="img" aria-label="กราฟ Time Machine 10,000 รอบ"></svg>
+        <svg id="tmcv-${esc(k)}" style="display:block;width:100%;height:310px" role="img" aria-label="กราฟไทม์แมชชีน 10,000 รอบ"></svg>
         <p class="note">จำลองจากแท่ง 5 นาทีจริงย้อนหลัง ${mc?.pool_sessions||'—'} รอบของ ${esc(A.symbol)} · ไม่ใช่คำทำนาย</p>
       </figure>
     </div>`;
     const skCards=[
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">1</span><h3>Chart Scanner</h3></div><code>/trader-scanner</code></div><div class="kv"><div><small>สินทรัพย์</small><b>${esc(A.symbol)}</b></div><div><small>ราคาล่าสุด</small><b>${fmtUSD(livePx)}</b></div></div><p class="note" style="margin:0">รอบข้อมูล ${esc(A.session_date)} · โหมด ${esc(A.plan_mode)}</p></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">2</span><h3>News Monitor</h3></div><code>/trader-news</code></div><ul class="sklist scroll-sm">${(nw?.items||[]).slice(0,3).map(it=>`<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a><span class="sub">${esc(it.source)}</span></li>`).join('')||'<li style="color:var(--dim)">ไม่มีข่าวใหม่ 72 ชม.</li>'}</ul></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">3</span><h3>Entry Timer</h3></div><code>/trader-entry</code></div><div class="kv"><div><small>สถานะ</small><b>${esc(S.entry?.data?.status||A.plan_mode)}</b></div><div><small>จุดซื้ออ้างอิง</small><b>${fmtUSD(buyPx)}</b></div></div><p class="note" style="margin:0">${esc(S.entry?.data?.reason||'อ้างอิงราคาตลาดจริงล่าสุด')}</p></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">4</span><h3>Exit Planner</h3></div><code>/trader-exit</code></div><div class="kv"><div><small>Stop-Loss</small><b style="color:var(--co)">${fmtUSD(stpPx)}</b></div><div><small>จุดขายเป้า (1R)</small><b style="color:var(--li)">${fmtUSD(tgtPx)}</b></div><div><small>เสี่ยง/หน่วย</small><b>${fmtUSD(ex?.risk_per_share)}</b></div><div><small>กฎ Stop</small><b>${esc(ex?.stop_rule||'—')}</b></div></div></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">5</span><h3>Time Machine</h3></div><code>/trader-timemachine</code></div>${pT!=null?`<div class="oddsbar"><i style="width:${pT}%;background:var(--li)"></i><i style="width:${pS}%;background:var(--co)"></i><i style="width:${pC||0}%;background:var(--dim)"></i></div><div class="oddslegend"><span style="color:var(--li)">เป้าก่อน ${pT}%</span><span style="color:var(--co)">Stop ก่อน ${pS}%</span><span>ปิด ${pC}%</span></div>`:''}<p class="note" style="margin:0;color:var(--ink)">${esc(tm?.verdict||S.timemachine?.error||'จำลอง 10,000 รอบ')}</p></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">6</span><h3>Budget Manager</h3></div><code>/trader-budget</code></div><div class="kv"><div><small>ขนาดที่แนะนำ</small><b style="color:var(--cy)">${esc(qtyText)}</b></div><div><small>มูลค่า / Max Loss</small><b>${fmtUSD(sz?.cost)} / ${fmtUSD(sz?.max_loss)}</b></div></div><p class="note" style="margin:0">${sz?.bound_by?'ติดเพดาน: '+esc(sz.bound_by):'คำนวณแบบ fractional อัตโนมัติ'}</p></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">7</span><h3>Risk Manager</h3></div><code>/trader-risk</code></div><div class="kv"><div><small>ผลตรวจสอบ</small><b style="color:${r0?.verdict==='PASS'?'var(--li)':'var(--co)'}">${esc(r0?.verdict||'—')}</b></div><div><small>เงินสดคงเหลือ</small><b>${fmtUSD(rk?.cash_after)}</b></div></div>${(r0?.reasons||[]).length?`<ul class="sklist">${r0.reasons.map(x=>`<li style="border-left:3px solid var(--co);color:var(--co)">BLOCK: ${esc(x)}</li>`).join('')}</ul>`:''}</article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">8</span><h3>Order Executor</h3></div><code>/trader-broker</code></div><div class="ticket-box"><div><b>IC Markets (cTrader · PAPER)</b></div><div style="margin-top:4px">${esc(tk?.plain||`BUY ${qtyText} @ ${fmtUSD(buyPx)} · SL ${fmtUSD(stpPx)} · TP ${fmtUSD(tgtPx)}`)}</div><div class="yes-banner">ยังไม่ส่ง · ต้องพิมพ์ yes ก่อนเสมอ</div></div><p class="note" style="margin:0">สถานะ: ${esc(tk?.status||'—')}${tk?.fingerprint?' · FP: '+esc(tk.fingerprint):''}</p></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">9</span><h3>Price Alerts</h3></div><code>/trader-alerts</code></div><ul class="sklist">${(al?.rules||[]).map(r=>`<li><b>${esc(r.label||r.kind||r.id)}</b><span class="sub">${r.price!=null?fmtUSD(r.price):''}${r.at?' · '+esc(r.at):''}</span></li>`).join('')||'<li style="color:var(--dim)">ตั้งแจ้งเตือน Stop / Target อัตโนมัติ</li>'}</ul></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">10</span><h3>${k==='bitcoin'?'BTC ETF & Funding':'Gold ETF & Macro'}</h3></div><code>${k==='bitcoin'?'/trader-btc-analyst':'/trader-gold-analyst'}</code></div><div class="kv"><div><small>${k==='bitcoin'?'IBIT / Funding 8h':'GLD / DXY'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.ibit?.price)} · ${anData?.funding?.current_pct??'—'}%`:`${fmtUSD(anData?.gld?.price)} · ${anData?.dxy?.price??'—'}`}</b></div><div><small>${k==='bitcoin'?'FBTC / GBTC':'IAU / US10Y'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.fbtc?.price)} / ${fmtUSD(anData?.gbtc?.price)}`:`${fmtUSD(anData?.iau?.price)} / ${anData?.us10y?.price??'—'}%`}</b></div></div></article>`,
-      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">11</span><h3>${k==='bitcoin'?'Whale Tracker (MSTR)':'Gold Whale (GLD)'}</h3></div><code>${k==='bitcoin'?'/trader-whale':'/trader-gold-whale'}</code></div><p class="note" style="margin:0;color:var(--ink)">${esc(whaleData?.alerts?.[0]?.title||'ปกติ')} — ${esc(whaleData?.alerts?.[0]?.detail||'')}</p></article>`
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">1</span><h3>สแกนกราฟ</h3></div><code>สแกน</code></div><div class="kv"><div><small>สินทรัพย์</small><b>${esc(A.symbol)}</b></div><div><small>ราคาล่าสุด</small><b>${fmtUSD(livePx)}</b></div></div><p class="note" style="margin:0">รอบข้อมูล ${esc(A.session_date)} · โหมดวางแผน</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">2</span><h3>ข่าวล่าสุด (แปลไทย)</h3></div><code>ข่าว</code></div><ul class="sklist scroll-sm">${(nw?.items||[]).slice(0,4).map(it=>`<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title_th||it.title)}</a><span class="sub">${esc(it.source)}${it.title_th&&it.title_th!==it.title?' · '+esc(it.title):''}</span></li>`).join('')||'<li style="color:var(--dim)">ไม่มีข่าวใหม่ใน 72 ชม.</li>'}</ul></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">3</span><h3>จับจังหวะเข้าซื้อ</h3></div><code>จุดเข้า</code></div><div class="kv"><div><small>สถานะ</small><b>${esc(S.entry?.data?.status==='triggered'?'เกิดสัญญาณแล้ว':'รอจังหวะ / วางแผน')}</b></div><div><small>จุดซื้ออ้างอิง</small><b>${fmtUSD(buyPx)}</b></div></div><p class="note" style="margin:0">${esc(S.entry?.data?.reason_th||S.entry?.data?.reason||'อ้างอิงราคาตลาดจริงล่าสุด')}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">4</span><h3>วางแผนจุดออก &amp; ตัดขาดทุน</h3></div><code>จุดออก</code></div><div class="kv"><div><small>จุดตัดขาดทุน</small><b style="color:var(--co)">${fmtUSD(stpPx)}</b></div><div><small>จุดขายทำกำไร (1R)</small><b style="color:var(--li)">${fmtUSD(tgtPx)}</b></div><div><small>เสี่ยง/หน่วย</small><b>${fmtUSD(ex?.risk_per_share)}</b></div><div><small>กฎตัดขาดทุน</small><b>${esc(ex?.stop_rule||'—')}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">5</span><h3>ไทม์แมชชีน (10,000 รอบ)</h3></div><code>จำลองสถิติ</code></div>${pT!=null?`<div class="oddsbar"><i style="width:${pT}%;background:var(--li)"></i><i style="width:${pS}%;background:var(--co)"></i><i style="width:${pC||0}%;background:var(--dim)"></i></div><div class="oddslegend"><span style="color:var(--li)">ถึงเป้าก่อน ${pT}%</span><span style="color:var(--co)">โดน Stop ก่อน ${pS}%</span><span>ค้างถึงปิด ${pC}%</span></div>`:''}<p class="note" style="margin:0;color:var(--ink)">${esc(tm?.verdict_th||tm?.verdict||S.timemachine?.error||'จำลอง 10,000 รอบ')}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">6</span><h3>จัดการงบ &amp; ขนาดไม้</h3></div><code>ขนาดไม้</code></div><div class="kv"><div><small>ขนาดที่แนะนำ</small><b style="color:var(--cy)">${esc(qtyText)}</b></div><div><small>มูลค่า / ขาดทุนสูงสุด</small><b>${fmtUSD(sz?.cost)} / ${fmtUSD(sz?.max_loss)}</b></div></div><p class="note" style="margin:0">${sz?.bound_by?'ติดเพดาน: '+esc(sz.bound_by):'คำนวณหน่วยทศนิยมอัตโนมัติ'}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">7</span><h3>ตรวจความเสี่ยง</h3></div><code>คุมเสี่ยง</code></div><div class="kv"><div><small>ผลตรวจสอบ</small><b style="color:${r0?.verdict==='PASS'?'var(--li)':'var(--co)'}">${r0?.verdict==='PASS'?'ผ่านเกณฑ์':(r0?.verdict==='BLOCK'?'ไม่ผ่านเกณฑ์':esc(r0?.verdict||'—'))}</b></div><div><small>เงินสดคงเหลือ</small><b>${fmtUSD(rk?.cash_after)}</b></div></div>${(r0?.reasons||[]).length?`<ul class="sklist">${r0.reasons.map(x=>`<li style="border-left:3px solid var(--co);color:var(--co)">ไม่ผ่าน: ${esc(x)}</li>`).join('')}</ul>`:''}</article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">8</span><h3>ตั๋วคำสั่งซื้อขาย</h3></div><code>โบรกเกอร์</code></div><div class="ticket-box"><div><b>IC Markets (cTrader · โหมดจำลอง)</b></div><div style="margin-top:4px">${esc(tk?.plain||`ซื้อ ${qtyText} @ ${fmtUSD(buyPx)} · ตัดขาดทุน ${fmtUSD(stpPx)} · เป้า ${fmtUSD(tgtPx)}`)}</div><div class="yes-banner">ยังไม่ส่งคำสั่ง · ต้องพิมพ์ยืนยันก่อนเสมอ</div></div><p class="note" style="margin:0">สถานะ: ${esc(tk?.status||'รอคำยืนยัน')}</p></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">9</span><h3>แจ้งเตือนราคา</h3></div><code>แจ้งเตือน</code></div><ul class="sklist">${(al?.rules||[]).map(r=>`<li><b>${esc(r.label||r.kind||r.id)}</b><span class="sub">${r.price!=null?fmtUSD(r.price):''}${r.at?' · '+esc(r.at):''}</span></li>`).join('')||'<li style="color:var(--dim)">ตั้งแจ้งเตือนจุดตัดขาดทุนและเป้าหมายอัตโนมัติ</li>'}</ul></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">10</span><h3>${k==='bitcoin'?'กองทุน ETF &amp; อัตรา Funding':'กองทุน ETF ทองคำ &amp; มหภาค'}</h3></div><code>วิเคราะห์</code></div><div class="kv"><div><small>${k==='bitcoin'?'IBIT / Funding 8 ชม.':'GLD / ดัชนีดอลลาร์'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.ibit?.price)} · ${anData?.funding?.current_pct??'—'}%`:`${fmtUSD(anData?.gld?.price)} · ${anData?.dxy?.price??'—'}`}</b></div><div><small>${k==='bitcoin'?'FBTC / GBTC':'IAU / บอนด์สหรัฐ 10 ปี'}</small><b>${k==='bitcoin'?`${fmtUSD(anData?.fbtc?.price)} / ${fmtUSD(anData?.gbtc?.price)}`:`${fmtUSD(anData?.iau?.price)} / ${anData?.us10y?.price??'—'}%`}</b></div></div></article>`,
+      `<article class="skcard glass"><div class="skhead"><div class="title"><span class="num">11</span><h3>${k==='bitcoin'?'ติดตามวาฬบิตคอยน์':'ติดตามรายใหญ่ทองคำ'}</h3></div><code>รายใหญ่</code></div><p class="note" style="margin:0;color:var(--ink)">${esc(whaleData?.alerts?.[0]?.title||'ปกติ')} — ${esc(whaleData?.alerts?.[0]?.detail||'')}</p></article>`
     ];
     room11=`<section class="band"><div class="wrap">${kpiHtml}${chartsHtml}<h2 style="margin-top:24px">ผลวิเคราะห์ครบทั้ง 11 สกิล (${esc(A.symbol)})</h2><p class="lead">9 สกิลเทรดต้นฉบับ + 2 สกิลเฉพาะ${k==='bitcoin'?'บิตคอยน์':'ทองคำ'} · อ้างอิงราคาตลาดจริงล่าสุด</p><div class="skgrid">${skCards.join('')}</div></div></section>`;
   }
@@ -1535,6 +1539,14 @@ document.getElementById('dir-market-tabs').addEventListener('click',e=>{
   if(dirState.market==='china'){dirState.onlyHits=false;}
   dirState.page=1;syncDirChips();loadDirectory();
 });
+window.openChinaDir=function(e){
+  if(e&&e.preventDefault)e.preventDefault();
+  dirState.market='china';dirState.onlyHits=false;dirState.onlyScanned=false;dirState.minSetups=0;dirState.rsi='';dirState.setups.clear();dirState.page=1;
+  location.hash='#directory';
+  route();
+  syncDirChips();
+  loadDirectory();
+};
 document.querySelectorAll('.dir-tools .chip').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.dir;
   if(k==='all'){
@@ -2030,9 +2042,9 @@ function renderAnalysis(d){
     const nw=S.news?.data;
     const items=(nw?.items||[]).slice(0,4);
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">2</span><h3>News Monitor</h3></div><code>/trader-news</code></div>
+      <div class="skhead"><div class="title"><span class="num">2</span><h3>ข่าวล่าสุด (แปลไทย)</h3></div><code>ข่าว</code></div>
       ${move?`<div class="kv"><div><small>ความเคลื่อนไหวล่าสุด</small><b style="color:${move.pct>=0?'var(--li)':'var(--co)'}">${move.pct>=0?'+':''}${move.pct}%</b></div><div><small>ราคาปิดก่อนหน้า</small><b>${fmtUSD(move.prev_close)}</b></div></div>`:''}
-      <ul class="sklist scroll-sm">${items.length?items.map(it=>`<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title)}</a><span class="sub">${esc(it.source)} · ${esc((it.time||'').slice(0,16).replace('T',' '))}${it.tags?.length?' · '+esc(it.tags.join(', ')):''}</span></li>`).join(''):'<li style="color:var(--dim)">ไม่มีข่าวใหม่ในช่วง 72 ชม.</li>'}</ul>
+      <ul class="sklist scroll-sm">${items.length?items.map(it=>`<li><a href="${esc(it.link)}" target="_blank" rel="noopener">${esc(it.title_th||it.title)}</a><span class="sub">${esc(it.source)} · ${esc((it.time||'').slice(0,16).replace('T',' '))}${it.title_th&&it.title_th!==it.title?' · '+esc(it.title):''}</span></li>`).join(''):'<li style="color:var(--dim)">ไม่มีข่าวใหม่ในช่วง 72 ชม.</li>'}</ul>
     </article>`);
   }
 
@@ -2042,14 +2054,14 @@ function renderAnalysis(d){
     const or=en?.opening_range;
     const tr=en?.trigger;
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">3</span><h3>Entry Timer</h3></div><code>/trader-entry</code></div>
+      <div class="skhead"><div class="title"><span class="num">3</span><h3>จับจังหวะเข้าซื้อ</h3></div><code>จุดเข้า</code></div>
       <div class="kv">
-        <div><small>สถานะ ORB (15 นาที)</small><b style="color:${en?.status==='triggered'?'var(--li)':'var(--y)'}">${esc(en?.status||'—')}</b></div>
+        <div><small>สถานะกรอบเปิดตลาด (15 นาที)</small><b style="color:${en?.status==='triggered'?'var(--li)':'var(--y)'}">${en?.status==='triggered'?'เกิดสัญญาณแล้ว':'รอสัญญาณ / วางแผน'}</b></div>
         <div><small>กรอบเปิดตลาด</small><b>${or?`${fmtNum(or.low)} – ${fmtNum(or.high)}`:'—'}</b></div>
-        <div><small>จุด Trigger / เวลา</small><b>${tr?`${fmtUSD(tr.price)} (${esc(tr.time)})`:'ยังไม่ trigger'}</b></div>
+        <div><small>จุดเข้า / เวลา</small><b>${tr?`${fmtUSD(tr.price)} (${esc(tr.time)})`:'ยังไม่เกิดสัญญาณ'}</b></div>
         <div><small>วอลุ่มเทียบเฉลี่ยกรอบ</small><b>${tr?.volume_x!=null?tr.volume_x+'x':'—'}</b></div>
       </div>
-      <p class="note" style="margin:0">${esc(en?.reason||S.entry?.error||'')}</p>
+      <p class="note" style="margin:0">${esc(en?.reason_th||en?.reason||S.entry?.error||'')}</p>
     </article>`);
   }
 
@@ -2057,14 +2069,14 @@ function renderAnalysis(d){
   {
     const ex=S.exit?.data;
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">4</span><h3>Exit Planner</h3></div><code>/trader-exit</code></div>
+      <div class="skhead"><div class="title"><span class="num">4</span><h3>วางแผนจุดออก &amp; ตัดขาดทุน</h3></div><code>จุดออก</code></div>
       <div class="kv">
-        <div><small>ราคาเข้า (Entry)</small><b>${fmtUSD(ex?.entry)}</b></div>
-        <div><small>จุดตัดขาดทุน (Stop)</small><b style="color:var(--co)">${fmtUSD(ex?.stop)}</b></div>
-        <div><small>เป้าทำกำไร (Target)</small><b style="color:var(--li)">${fmtUSD(ex?.target)}</b></div>
-        <div><small>ความเสี่ยง/หุ้น · R:R</small><b>${fmtUSD(ex?.risk_per_share)} · ${ex?.reward_risk!=null?ex.reward_risk+'R':'—'}</b></div>
+        <div><small>ราคาเข้าซื้อ</small><b>${fmtUSD(ex?.entry)}</b></div>
+        <div><small>จุดตัดขาดทุน</small><b style="color:var(--co)">${fmtUSD(ex?.stop)}</b></div>
+        <div><small>เป้าทำกำไร</small><b style="color:var(--li)">${fmtUSD(ex?.target)}</b></div>
+        <div><small>ความเสี่ยง/หุ้น · อัตราส่วนกำไร</small><b>${fmtUSD(ex?.risk_per_share)} · ${ex?.reward_risk!=null?ex.reward_risk+'R':'—'}</b></div>
       </div>
-      <p class="note" style="margin:0">${esc(ex?.stop_detail||ex?.stop_label||'')} · ปิดสถานะภายใน ${esc(ex?.flat_by||'15:55')} ET</p>
+      <p class="note" style="margin:0">${esc(ex?.stop_detail||ex?.stop_label||'')} · ปิดสถานะภายใน ${esc(ex?.flat_by||'15:55')} น. (นิวยอร์ก)</p>
     </article>`);
   }
 
@@ -2077,7 +2089,7 @@ function renderAnalysis(d){
     const pS=mc?.p_stop!=null?+(mc.p_stop*100).toFixed(1):null;
     const pC=mc?.p_neither!=null?+(mc.p_neither*100).toFixed(1):(pT!=null&&pS!=null?+(100-pT-pS).toFixed(1):null);
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">5</span><h3>Time Machine</h3></div><code>/trader-timemachine</code></div>
+      <div class="skhead"><div class="title"><span class="num">5</span><h3>ไทม์แมชชีน (จำลอง 10,000 รอบ)</h3></div><code>จำลองสถิติ</code></div>
       ${pT!=null?`
       <div class="oddsbar">
         <i style="width:${Math.max(0,pT)}%;background:var(--li)"></i>
@@ -2085,8 +2097,8 @@ function renderAnalysis(d){
         <i style="width:${Math.max(0,pC||0)}%;background:var(--dim)"></i>
       </div>
       <div class="oddslegend">
-        <span style="color:var(--li)">เป้าก่อน ${pT}%</span>
-        <span style="color:var(--co)">Stop ก่อน ${pS}%</span>
+        <span style="color:var(--li)">ถึงเป้าก่อน ${pT}%</span>
+        <span style="color:var(--co)">โดน Stop ก่อน ${pS}%</span>
         <span>ค้างถึงปิด ${pC}%</span>
       </div>`:''}
       <div class="kv">
@@ -2095,7 +2107,7 @@ function renderAnalysis(d){
         <div><small>ค่าเฉลี่ย R ย้อนหลัง</small><b>${hi?.avg_R!=null?(hi.avg_R>=0?'+':'')+hi.avg_R+'R':'—'}</b></div>
         <div><small>จำนวนรอบจำลอง</small><b>${mc?.replays?Number(mc.replays).toLocaleString('en-US'):'10,000'}</b></div>
       </div>
-      <p class="note" style="margin:0;color:var(--ink)">${esc(tm?.verdict||S.timemachine?.error||'—')}</p>
+      <p class="note" style="margin:0;color:var(--ink)">${esc(tm?.verdict_th||tm?.verdict||S.timemachine?.error||'—')}</p>
     </article>`);
   }
 
@@ -2103,11 +2115,11 @@ function renderAnalysis(d){
   {
     const sz=S.budget?.data?.sizing;
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">6</span><h3>Budget Manager</h3></div><code>/trader-budget</code></div>
+      <div class="skhead"><div class="title"><span class="num">6</span><h3>จัดการงบ &amp; ขนาดไม้</h3></div><code>ขนาดไม้</code></div>
       <div class="kv">
         <div><small>จำนวนหุ้นที่แนะนำ</small><b style="color:var(--cy)">${sz?.qty!=null?sz.qty+' หุ้น':'—'}</b></div>
         <div><small>มูลค่าออเดอร์</small><b>${fmtUSD(sz?.cost)}</b></div>
-        <div><small>ขาดทุนสูงสุด ณ Stop</small><b style="color:var(--co)">${fmtUSD(sz?.max_loss)}</b></div>
+        <div><small>ขาดทุนสูงสุด ณ จุดตัด</small><b style="color:var(--co)">${fmtUSD(sz?.max_loss)}</b></div>
         <div><small>ติดเพดานข้อไหน</small><b>${esc(sz?.bound_by||'—')}</b></div>
       </div>
       <p class="note" style="margin:0">งบ ${fmtUSD(sz?.budget,0)} · เงินสดใช้ได้ ${fmtUSD(sz?.cash_available,0)} (กันสำรอง ${sz?.cash_buffer_pct??10}%)</p>
@@ -2120,13 +2132,13 @@ function renderAnalysis(d){
     const r0=rk?.results?.[0];
     const okPass=r0?.verdict==='PASS';
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">7</span><h3>Risk Manager</h3></div><code>/trader-risk</code></div>
+      <div class="skhead"><div class="title"><span class="num">7</span><h3>ตรวจความเสี่ยง</h3></div><code>คุมเสี่ยง</code></div>
       <div class="kv">
-        <div><small>ผลตรวจสอบ</small><b style="color:${okPass?'var(--li)':'var(--co)'}">${esc(r0?.verdict||'—')}</b></div>
+        <div><small>ผลตรวจสอบ</small><b style="color:${okPass?'var(--li)':'var(--co)'}">${okPass?'ผ่านเกณฑ์':(r0?.verdict==='BLOCK'?'ไม่ผ่านเกณฑ์':esc(r0?.verdict||'—'))}</b></div>
         <div><small>เงินสดคงเหลือหลังเข้า</small><b>${fmtUSD(rk?.cash_after)}</b></div>
       </div>
       <ul class="sklist">
-        ${(r0?.reasons||[]).map(x=>`<li style="border-left:3px solid var(--co);color:var(--co)">BLOCK: ${esc(x)}</li>`).join('')}
+        ${(r0?.reasons||[]).map(x=>`<li style="border-left:3px solid var(--co);color:var(--co)">ไม่ผ่าน: ${esc(x)}</li>`).join('')}
         ${(r0?.warnings||[]).map(x=>`<li style="border-left:3px solid var(--y);color:var(--y)">เตือน: ${esc(x)}</li>`).join('')}
         ${(r0?.info||[]).map(x=>`<li>${esc(x)}</li>`).join('')}
       </ul>
@@ -2137,13 +2149,13 @@ function renderAnalysis(d){
   {
     const tk=S.broker?.data?.[0];
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">8</span><h3>Order Executor</h3></div><code>/trader-broker</code></div>
+      <div class="skhead"><div class="title"><span class="num">8</span><h3>ตั๋วคำสั่งซื้อขาย</h3></div><code>โบรกเกอร์</code></div>
       <div class="ticket-box">
-        <div><b>ตั๋วออเดอร์ (${esc(tk?.broker||'alpaca')} · ${tk?.paper?'PAPER':'LIVE'})</b></div>
+        <div><b>ตั๋วออเดอร์ (${esc(tk?.broker||'webull')} · ${tk?.paper?'โหมดจำลอง':'เงินจริง'})</b></div>
         <div style="margin-top:6px">${esc(tk?.plain||S.broker?.error||'ไม่มีตั๋วออเดอร์')}</div>
-        <div class="yes-banner">ยังไม่ส่งออเดอร์ · ต้องพิมพ์ yes ยืนยันในแชตก่อนเสมอ</div>
+        <div class="yes-banner">ยังไม่ส่งคำสั่ง · ต้องพิมพ์ยืนยันก่อนเสมอ</div>
       </div>
-      <p class="note" style="margin:0">สถานะ: ${esc(tk?.status||'—')} · Fingerprint: <code>${esc(tk?.fingerprint||'—')}</code></p>
+      <p class="note" style="margin:0">สถานะ: ${esc(tk?.status||'รอคำยืนยัน')}</p>
     </article>`);
   }
 
@@ -2153,12 +2165,12 @@ function renderAnalysis(d){
     const cl=al?.clock;
     const rules=al?.rules||[];
     cards.push(`<article class="skcard glass">
-      <div class="skhead"><div class="title"><span class="num">9</span><h3>Price Alerts</h3></div><code>/trader-alerts</code></div>
+      <div class="skhead"><div class="title"><span class="num">9</span><h3>แจ้งเตือนราคา</h3></div><code>แจ้งเตือน</code></div>
       <div class="kv">
-        <div><small>เวลา NYSE</small><b>${esc(cl?.now_new_york||'—')}</b></div>
+        <div><small>เวลานิวยอร์ก</small><b>${esc(cl?.now_new_york||'—')}</b></div>
         <div><small>สถานะตลาด</small><b>${cl?.open?'เปิดตลาด':'ปิด ('+esc(cl?.reason||'')+')'}</b></div>
       </div>
-      <ul class="sklist">${rules.length?rules.map(r=>`<li><b>${esc(r.label||r.kind||r.id)}</b><span class="sub">${r.price!=null?fmtUSD(r.price):''}${r.at?' · เวลา '+esc(r.at)+' ET':''}${r.symbol?' · '+esc(r.symbol):''}</span></li>`).join(''):'<li style="color:var(--dim)">ยังไม่มีกฎแจ้งเตือน</li>'}</ul>
+      <ul class="sklist">${rules.length?rules.map(r=>`<li><b>${esc(r.label||r.kind||r.id)}</b><span class="sub">${r.price!=null?fmtUSD(r.price):''}${r.at?' · เวลา '+esc(r.at)+' น.':''}${r.symbol?' · '+esc(r.symbol):''}</span></li>`).join(''):'<li style="color:var(--dim)">ยังไม่มีกฎแจ้งเตือน</li>'}</ul>
     </article>`);
   }
 
@@ -2167,9 +2179,9 @@ function renderAnalysis(d){
     const an=S.analyst?.data?.[0]?.result;
     const rows=an?.rows||[];
     cards.push(`<article class="skcard glass" style="grid-column:span 1">
-      <div class="skhead"><div class="title"><span class="num">10</span><h3>Earnings Analyst (SEC)</h3></div><code>/trader-analyst</code></div>
+      <div class="skhead"><div class="title"><span class="num">10</span><h3>วิเคราะห์งบการเงิน (SEC)</h3></div><code>งบการเงิน</code></div>
       ${rows.length?`<div class="scroll-sm"><table class="tbl">
-        <thead><tr><th>ไตรมาส</th><th class="numcol">รายได้</th><th class="numcol">YoY</th><th class="numcol">EPS</th><th class="numcol">Net%</th></tr></thead>
+        <thead><tr><th>ไตรมาส</th><th class="numcol">รายได้</th><th class="numcol">เทียบปีก่อน</th><th class="numcol">กำไร/หุ้น</th><th class="numcol">อัตรากำไร</th></tr></thead>
         <tbody>${rows.map(r=>`<tr>
           <td><b>${esc(r.fiscal)}</b><div style="font-size:11px;color:var(--dim)">${esc(r.form||'')} ${esc(r.filed||'')}</div></td>
           <td class="numcol">${fmtBig(r.revenue)}</td>

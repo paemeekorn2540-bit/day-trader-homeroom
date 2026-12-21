@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 import json
 import os
 import re
@@ -593,8 +593,77 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
         },
     }
 
+    _localize_analysis_th(result)
     with _ANALYZE_LOCK:
         _ANALYZE_CACHE[cache_key] = (time.time(), result)
+    return result
+
+
+_TH_CACHE = {}
+_TH_LOCK = threading.Lock()
+
+
+def _translate_th(text):
+    if not text or not isinstance(text, str):
+        return ""
+    s = text.strip()
+    if not s:
+        return ""
+    # Skip if already mostly Thai
+    if sum(1 for ch in s if "\u0e00" <= ch <= "\u0e7f") >= max(3, len(s) // 5):
+        return s
+    with _TH_LOCK:
+        hit = _TH_CACHE.get(s)
+        if hit is not None:
+            return hit
+    try:
+        url = (
+            "https://translate.googleapis.com/translate_a/single"
+            f"?client=gtx&sl=en&tl=th&dt=t&q={quote(s[:400])}"
+        )
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=3.0) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        out = "".join(part[0] for part in (data[0] or []) if part and part[0]).strip()
+        if out:
+            with _TH_LOCK:
+                if len(_TH_CACHE) > 2000:
+                    _TH_CACHE.clear()
+                _TH_CACHE[s] = out
+            return out
+    except Exception:
+        pass
+    return s
+
+
+def _localize_analysis_th(result):
+    """Auto-translate top news headlines & skill verdicts into Thai in parallel (cached, non-blocking fallback)."""
+    skills = result.get("skills") or {}
+    tasks = []  # list of (target_dict, target_key, source_text)
+
+    nw_items = ((skills.get("news") or {}).get("data") or {}).get("items") or []
+    for it in nw_items[:6]:
+        if isinstance(it, dict) and it.get("title") and not it.get("title_th"):
+            tasks.append((it, "title_th", it["title"]))
+
+    tm_data = (skills.get("timemachine") or {}).get("data")
+    if isinstance(tm_data, dict) and tm_data.get("verdict") and not tm_data.get("verdict_th"):
+        tasks.append((tm_data, "verdict_th", tm_data["verdict"]))
+
+    en_data = (skills.get("entry") or {}).get("data")
+    if isinstance(en_data, dict) and en_data.get("reason") and not en_data.get("reason_th"):
+        tasks.append((en_data, "reason_th", en_data["reason"]))
+
+    if not tasks:
+        return result
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = [(d, k, ex.submit(_translate_th, txt)) for d, k, txt in tasks]
+        for d, k, f in futs:
+            try:
+                d[k] = f.result(timeout=4.0)
+            except Exception:
+                pass
     return result
 
 
