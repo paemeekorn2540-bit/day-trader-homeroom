@@ -42,6 +42,8 @@ BTC_REPO = _find_repo("DAYTRADER_BTC_REPO", "day-trader-bitcoin")
 GOLD_REPO = _find_repo("DAYTRADER_GOLD_REPO", "day-trader-gold-cfd")
 TRADER_DIR = ROOT / "trader"
 UNIVERSE_FILE = TRADER_DIR / "universe.txt"
+SCAN_DAILY_FILE = TRADER_DIR / "scan-daily.json"
+JOURNAL_FILE = TRADER_DIR / "journal.json"
 HOMEROOM_HTML = ROOT / "Homeroom.html"
 SEC_UA = os.environ.get("SEC_USER_AGENT", "DayTraderHomeroom research@example.com")
 NY = ZoneInfo("America/New_York")
@@ -51,6 +53,7 @@ PORT = int(os.environ.get("HOMEROOM_PORT", "8765"))
 
 # Caches
 _UNIVERSE_CACHE = None
+_UNIVERSE_MTIME = None
 _UNIVERSE_LOCK = threading.Lock()
 _ANALYZE_CACHE = {}  # key -> (ts, data)
 _ANALYZE_LOCK = threading.Lock()
@@ -58,13 +61,12 @@ _ROOM_CACHE = {}  # room -> (ts, data)
 _ROOM_LOCK = threading.Lock()
 _PELOSI_CACHE = {"ts": 0.0, "data": None}
 _PELOSI_LOCK = threading.Lock()
-_SCAN_HITS_MAP = {}
+_JOURNAL_LOCK = threading.Lock()
 
-# Load top-40 embedded SCAN hits from Homeroom.html if present
+
 def _load_scan_hits():
-    global _SCAN_HITS_MAP
-    if _SCAN_HITS_MAP:
-        return _SCAN_HITS_MAP
+    """Load full daily scan hits from trader/scan-daily.json if present, marking top-40 featured hits from Homeroom.html."""
+    featured_map = {}
     if HOMEROOM_HTML.exists():
         txt = HOMEROOM_HTML.read_text(encoding="utf-8", errors="ignore")
         m = re.search(r"const SCAN=(\{.*?\});", txt)
@@ -72,23 +74,50 @@ def _load_scan_hits():
             try:
                 scan = json.loads(m.group(1))
                 for h in scan.get("hits", []):
-                    _SCAN_HITS_MAP[h[0].upper()] = {
+                    sym = str(h[0]).upper()
+                    featured_map[sym] = {
                         "price": h[1],
                         "rsi": h[2],
-                        "setups": h[3],
+                        "setups": list(h[3] or []),
+                        "featured": True,
                     }
             except Exception:
                 pass
-    return _SCAN_HITS_MAP
+    hits_map = dict(featured_map)
+    if SCAN_DAILY_FILE.exists():
+        try:
+            full = json.loads(SCAN_DAILY_FILE.read_text(encoding="utf-8"))
+            for h in full.get("hits", []):
+                sym = str(h.get("symbol", "")).upper()
+                if not sym:
+                    continue
+                hits_map[sym] = {
+                    "price": h.get("price"),
+                    "rsi": h.get("rsi"),
+                    "setups": list(h.get("setups") or []),
+                    "featured": sym in featured_map,
+                }
+        except Exception:
+            pass
+    return hits_map
+
+
+def _scan_mtime():
+    return (
+        UNIVERSE_FILE.stat().st_mtime if UNIVERSE_FILE.exists() else 0.0,
+        SCAN_DAILY_FILE.stat().st_mtime if SCAN_DAILY_FILE.exists() else 0.0,
+    )
 
 
 def load_universe():
-    global _UNIVERSE_CACHE
+    global _UNIVERSE_CACHE, _UNIVERSE_MTIME
+    mt = _scan_mtime()
     with _UNIVERSE_LOCK:
-        if _UNIVERSE_CACHE is not None:
+        if _UNIVERSE_CACHE is not None and _UNIVERSE_MTIME == mt:
             return _UNIVERSE_CACHE
         hits_map = _load_scan_hits()
         rows = []
+        seen = set()
         if UNIVERSE_FILE.exists():
             for line in UNIVERSE_FILE.read_text(encoding="utf-8", errors="ignore").splitlines():
                 if "|" not in line:
@@ -98,19 +127,100 @@ def load_universe():
                 name = name.strip()
                 if not sym:
                     continue
+                seen.add(sym)
                 h = hits_map.get(sym)
                 rows.append({
                     "symbol": sym,
                     "name": name,
                     "hit": bool(h),
+                    "featured": bool(h and h.get("featured")),
                     "price": h["price"] if h else None,
                     "rsi": h["rsi"] if h else None,
                     "setups": h["setups"] if h else [],
                 })
-        # Put featured scan hits first when browsing without a query
-        rows.sort(key=lambda r: (0 if r["hit"] else 1, r["symbol"]))
+        # Put featured top-40 first, then other scanned hits, then rest of universe
+        rows.sort(key=lambda r: (0 if r["featured"] else (1 if r["hit"] else 2), r["symbol"]))
         _UNIVERSE_CACHE = rows
+        _UNIVERSE_MTIME = mt
         return rows
+
+
+def _compute_combos(rows):
+    buckets = {}
+    for r in rows:
+        su = tuple(sorted(set(r.get("setups") or [])))
+        if len(su) >= 2:
+            buckets.setdefault(su, []).append(r["symbol"])
+    out = []
+    for k, syms in sorted(buckets.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        out.append({"setups": list(k), "count": len(syms), "sample": syms[:5]})
+    return out
+
+
+def _read_journal():
+    with _JOURNAL_LOCK:
+        if not JOURNAL_FILE.exists():
+            return []
+        try:
+            data = json.loads(JOURNAL_FILE.read_text(encoding="utf-8"))
+            return data if isinstance(data, list) else []
+        except Exception:
+            return []
+
+
+def _write_journal(entries):
+    with _JOURNAL_LOCK:
+        TRADER_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = JOURNAL_FILE.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(entries, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.replace(tmp, JOURNAL_FILE)
+
+
+def _journal_stats(entries):
+    total = len(entries)
+    wins = sum(1 for e in entries if float(e.get("pnl_usd", 0)) > 0)
+    losses = sum(1 for e in entries if float(e.get("pnl_usd", 0)) < 0)
+    breakeven = total - wins - losses
+    win_rate = round(100.0 * wins / total, 1) if total else 0.0
+    total_pnl = round(sum(float(e.get("pnl_usd", 0)) for e in entries), 2)
+    avg_r = round(sum(float(e.get("r_multiple", 0)) for e in entries) / total, 3) if total else 0.0
+    gross_profit = sum(float(e.get("pnl_usd", 0)) for e in entries if float(e.get("pnl_usd", 0)) > 0)
+    gross_loss = abs(sum(float(e.get("pnl_usd", 0)) for e in entries if float(e.get("pnl_usd", 0)) < 0))
+    profit_factor = round(gross_profit / gross_loss, 2) if gross_loss > 0 else None
+
+    ordered = sorted(entries, key=lambda e: (str(e.get("date", "")), str(e.get("created_at", ""))))
+    cum_r = 0.0
+    cum_pnl = 0.0
+    peak_r = 0.0
+    max_dd_r = 0.0
+    curve = []
+    for idx, e in enumerate(ordered, 1):
+        cum_r += float(e.get("r_multiple", 0))
+        cum_pnl += float(e.get("pnl_usd", 0))
+        if cum_r > peak_r:
+            peak_r = cum_r
+        dd = peak_r - cum_r
+        if dd > max_dd_r:
+            max_dd_r = dd
+        curve.append({
+            "idx": idx,
+            "date": e.get("date", ""),
+            "symbol": e.get("symbol", ""),
+            "cum_r": round(cum_r, 3),
+            "cum_pnl": round(cum_pnl, 2),
+        })
+    return {
+        "total": total,
+        "wins": wins,
+        "losses": losses,
+        "breakeven": breakeven,
+        "win_rate": win_rate,
+        "avg_r": avg_r,
+        "total_pnl": total_pnl,
+        "profit_factor": profit_factor,
+        "max_drawdown_r": round(max_dd_r, 2),
+        "equity_curve": curve,
+    }
 
 
 def run_skill(rel_script, args, timeout=35, repo=None):
@@ -509,7 +619,26 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             rows = load_universe()
             q = (qs.get("q", [""])[0]).strip().lower()
             only_hits = qs.get("only_hits", ["0"])[0] in ("1", "true", "yes")
+            only_scanned = qs.get("only_scanned", ["0"])[0] in ("1", "true", "yes")
             setup = (qs.get("setup", [""])[0]).strip()
+            match_mode = (qs.get("match", ["all"])[0]).strip().lower()
+            if match_mode not in ("all", "any"):
+                match_mode = "all"
+            try:
+                min_setups = max(0, int(qs.get("min_setups", ["0"])[0]))
+            except ValueError:
+                min_setups = 0
+            rsi_min = rsi_max = None
+            if qs.get("rsi_min", [""])[0].strip():
+                try:
+                    rsi_min = float(qs["rsi_min"][0])
+                except ValueError:
+                    pass
+            if qs.get("rsi_max", [""])[0].strip():
+                try:
+                    rsi_max = float(qs["rsi_max"][0])
+                except ValueError:
+                    pass
             try:
                 page = max(1, int(qs.get("page", ["1"])[0]))
                 limit = min(200, max(10, int(qs.get("limit", ["60"])[0])))
@@ -518,11 +647,22 @@ class HomeroomHandler(BaseHTTPRequestHandler):
 
             filtered = rows
             if only_hits:
-                filtered = [r for r in filtered if r["hit"]]
+                filtered = [r for r in filtered if r.get("featured")]
+            if only_scanned:
+                filtered = [r for r in filtered if r.get("hit")]
+            if min_setups > 0:
+                filtered = [r for r in filtered if len(r.get("setups") or []) >= min_setups]
+            if rsi_min is not None:
+                filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) >= rsi_min]
+            if rsi_max is not None:
+                filtered = [r for r in filtered if r.get("rsi") is not None and float(r["rsi"]) <= rsi_max]
             if setup:
                 wanted = [s.strip() for s in setup.split(",") if s.strip()]
                 if wanted:
-                    filtered = [r for r in filtered if any(w in r["setups"] for w in wanted)]
+                    if match_mode == "all":
+                        filtered = [r for r in filtered if all(w in r["setups"] for w in wanted)]
+                    else:
+                        filtered = [r for r in filtered if any(w in r["setups"] for w in wanted)]
             if q:
                 # Exact ticker prefix matches first, then substring in symbol or name
                 starts = [r for r in filtered if r["symbol"].lower().startswith(q)]
@@ -532,10 +672,15 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             total = len(filtered)
             start = (page - 1) * limit
             items = filtered[start : start + limit]
+            combos = _compute_combos(rows)
             return self._send_json({
                 "total": total,
                 "universe_total": len(rows),
-                "hits_featured": sum(1 for r in rows if r["hit"]),
+                "hits_featured": sum(1 for r in rows if r.get("featured")),
+                "hits_scanned": sum(1 for r in rows if r.get("hit")),
+                "overlap_count": sum(1 for r in rows if len(r.get("setups") or []) >= 2),
+                "combos": combos,
+                "match": match_mode,
                 "page": page,
                 "limit": limit,
                 "pages": max(1, (total + limit - 1) // limit),
@@ -611,7 +756,103 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             data = analyze_symbol(symbol, budget=budget, max_loss=max_loss, stop_rule=stop_rule, target_rule=target_rule, replays=replays, force_refresh=force_refresh)
             return self._send_json(data, status=400 if "error" in data else 200)
 
+        if path == "/api/journal":
+            room_f = (qs.get("room", [""])[0]).strip().lower()
+            broker_f = (qs.get("broker", [""])[0]).strip().lower()
+            entries = _read_journal()
+            if room_f:
+                entries = [e for e in entries if str(e.get("room", "")).lower() == room_f]
+            if broker_f:
+                entries = [e for e in entries if broker_f in str(e.get("broker", "")).lower()]
+            return self._send_json({"entries": entries, "stats": _journal_stats(entries)})
+
         self.send_error(404, "Not found")
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/journal":
+            return self._send_json({"error": "not found"}, status=404)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self._send_json({"error": "invalid content-length"}, status=400)
+        if length <= 0 or length > 65536:
+            return self._send_json({"error": "invalid payload size"}, status=400)
+        try:
+            body = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception:
+            return self._send_json({"error": "invalid JSON body"}, status=400)
+        if not isinstance(body, dict):
+            return self._send_json({"error": "JSON object required"}, status=400)
+
+        sym = re.sub(r"[^A-Z0-9.\-=/]", "", str(body.get("symbol", "")).strip().upper())
+        if not sym or len(sym) > 16:
+            return self._send_json({"error": "invalid symbol"}, status=400)
+        room = str(body.get("room", "stocks")).strip().lower()
+        if room not in ("stocks", "bitcoin", "gold"):
+            room = "stocks"
+        broker = str(body.get("broker", "Webull" if room == "stocks" else "IC Markets")).strip()[:32] or "Webull"
+        mode = str(body.get("mode", "PAPER")).strip().upper()
+        if mode not in ("PAPER", "LIVE"):
+            mode = "PAPER"
+        side = str(body.get("side", "LONG")).strip().upper()
+        if side not in ("LONG", "SHORT"):
+            side = "LONG"
+        date_str = str(body.get("date", "")).strip()
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_str):
+            date_str = datetime.now(ICT).strftime("%Y-%m-%d")
+        try:
+            entry_px = float(body.get("entry"))
+            stop_px = float(body.get("stop"))
+            exit_px = float(body.get("exit"))
+            qty = float(body.get("qty"))
+        except (TypeError, ValueError):
+            return self._send_json({"error": "entry, stop, exit, and qty must be valid numbers"}, status=400)
+        if entry_px <= 0 or stop_px <= 0 or exit_px <= 0 or qty <= 0:
+            return self._send_json({"error": "entry, stop, exit, and qty must be positive"}, status=400)
+
+        sign = 1.0 if side == "LONG" else -1.0
+        risk_per_unit = abs(entry_px - stop_px)
+        pnl_usd = round(sign * (exit_px - entry_px) * qty, 2)
+        risk_usd = round(risk_per_unit * qty, 2)
+        r_mult = round((sign * (exit_px - entry_px)) / risk_per_unit, 2) if risk_per_unit > 0 else 0.0
+
+        entries = _read_journal()
+        rec = {
+            "id": f"tr_{int(time.time() * 1000)}_{len(entries) + 1}",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "date": date_str,
+            "room": room,
+            "broker": broker,
+            "mode": mode,
+            "symbol": sym,
+            "side": side,
+            "entry": entry_px,
+            "stop": stop_px,
+            "exit": exit_px,
+            "qty": qty,
+            "risk_usd": risk_usd,
+            "pnl_usd": pnl_usd,
+            "r_multiple": r_mult,
+            "setup": str(body.get("setup", "")).strip()[:64],
+            "note": str(body.get("note", "")).strip()[:300],
+        }
+        entries.append(rec)
+        _write_journal(entries)
+        return self._send_json({"ok": True, "entry": rec, "entries": entries, "stats": _journal_stats(entries)}, status=201)
+
+    def do_DELETE(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/journal":
+            return self._send_json({"error": "not found"}, status=404)
+        qs = parse_qs(parsed.query)
+        tid = (qs.get("id", [""])[0]).strip()
+        if not tid:
+            return self._send_json({"error": "missing id"}, status=400)
+        entries = _read_journal()
+        kept = [e for e in entries if e.get("id") != tid]
+        _write_journal(kept)
+        return self._send_json({"ok": True, "removed": len(entries) - len(kept), "entries": kept, "stats": _journal_stats(kept)})
 
 
 if __name__ == "__main__":

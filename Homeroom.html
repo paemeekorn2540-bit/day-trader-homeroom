@@ -217,6 +217,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 }
 .chip:hover{border-color:var(--cy);color:var(--cy)}
 .chip[aria-pressed=true]{background:linear-gradient(135deg,var(--cy),var(--cy2));border-color:var(--cy);color:#021318;font-weight:700;box-shadow:var(--glow)}
+.chip.multi::before{content:"☐ ";font-weight:700;opacity:.75}
+.chip.multi[aria-pressed=true]::before{content:"☑ ";font-weight:800;opacity:1}
+.chip[aria-pressed=true]:not(.multi)::before{content:"✓ ";font-weight:800}
+.venn-strip{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--bg3);border:1px solid var(--line);display:grid;gap:10px}
+.venn-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.venn-formula{font-family:var(--mono);font-size:13.5px;color:var(--cy);font-weight:600}
+.venn-combos{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.venn-combo-btn{font:inherit;font-size:12.5px;font-weight:600;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:rgba(0,245,212,.06);color:var(--ink);cursor:pointer;transition:.15s}
+.venn-combo-btn:hover{border-color:var(--cy);color:var(--cy);background:var(--cyS)}
+.venn-empty{font-size:13px;color:var(--y);background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.35);border-radius:10px;padding:8px 12px}
+.planner-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.preset-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.j-preview{margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--bg3);border:1px solid var(--line);font-family:var(--mono);font-size:13px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.j-warn{margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(255,107,107,.45);background:rgba(255,107,107,.09);color:var(--co);font-size:13.5px}
+.j-ok{margin-top:12px;padding:10px 14px;border-radius:12px;border:1px solid rgba(107,230,176,.35);background:rgba(107,230,176,.07);color:var(--li);font-size:13.5px}
+@media(max-width:860px){.planner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* feed & rooms */
 .feedbox{padding:16px}
@@ -471,6 +487,7 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
   <a href="#directory" class="navlink" data-v="directory">รายชื่อหุ้น (5,904)</a>
   <a href="#bitcoin" class="navlink" data-v="bitcoin">Bitcoin</a>
   <a href="#gold" class="navlink" data-v="gold">ทองคำ CFD</a>
+  <a href="#planner" class="navlink" data-v="planner">วางแผน & Journal</a>
   <button class="theme-btn" id="theme-toggle" type="button" aria-label="สลับธีมมืดหรือสว่าง">ธีม: มืด</button>
 </div></nav>
 <div class="telemetry"><div class="wrap">
@@ -485,6 +502,7 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
   <button type="button" data-open-sym="AMD">AMD</button>
   <button type="button" onclick="location.hash='#bitcoin'">BTC-USD</button>
   <button type="button" onclick="location.hash='#gold'">XAUUSD</button>
+  <button type="button" onclick="location.hash='#planner'">Compound / Journal</button>
 </div></div>
 
 <!-- ===================== VIEW: HOME ===================== -->
@@ -525,11 +543,35 @@ footer{border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}
   <div class="dir-tools">
     <input id="dir-q" type="search" placeholder="ค้นหาชื่อย่อหรือชื่อบริษัท เช่น NVDA, Apple, Tesla..." aria-label="ค้นหาหุ้น">
     <button class="chip" data-dir="all" aria-pressed="true">ทั้งหมด</button>
-    <button class="chip" data-dir="hits" aria-pressed="false">ติดสแกนเด่น (40 ตัว)</button>
-    <button class="chip" data-dir="breakout_20d" aria-pressed="false">ทะลุ 20 วัน</button>
-    <button class="chip" data-dir="reclaim_ma20" aria-pressed="false">กลับเหนือ MA20</button>
-    <button class="chip" data-dir="bull_flag" aria-pressed="false">ธงขาขึ้น</button>
-    <button class="chip" data-dir="oversold" aria-pressed="false">RSI ขายมากเกิน</button>
+    <button class="chip multi" data-dir="hits" aria-pressed="false">ติดสแกนเด่น (40 ตัว)</button>
+    <button class="chip multi" data-dir="scanned" aria-pressed="false">ติดสแกนทั้งหมด</button>
+    <button class="chip multi" data-dir="overlap" aria-pressed="false">จุดตัด ≥ 2 หมวด</button>
+    <button class="chip multi" data-dir="breakout_20d" aria-pressed="false">ทะลุ 20 วัน</button>
+    <button class="chip multi" data-dir="reclaim_ma20" aria-pressed="false">กลับเหนือ MA20</button>
+    <button class="chip multi" data-dir="bull_flag" aria-pressed="false">ธงขาขึ้น</button>
+    <button class="chip multi" data-dir="oversold" aria-pressed="false">RSI ขายมากเกิน</button>
+    <button class="chip multi" data-dir="oversold_bounce" aria-pressed="false">เด้งจากขายมากเกิน</button>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px">
+    <span style="font-size:12.5px;color:var(--dim)">วิธีรวมหมวดที่ติ๊ก:</span>
+    <button class="chip" id="dir-match-all" type="button" aria-pressed="true">โหมดจุดตัด (AND · ต้องครบทุกเงื่อนไข)</button>
+    <button class="chip" id="dir-match-any" type="button" aria-pressed="false">โหมดรวม (OR · อย่างใดอย่างหนึ่ง)</button>
+  </div>
+  <div id="dir-rsi-tools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px">
+    <span style="font-size:12.5px;color:var(--dim)">ช่วง RSI:</span>
+    <button class="chip" type="button" data-drsi="" aria-pressed="true">RSI ทั้งหมด</button>
+    <button class="chip" type="button" data-drsi="gt50" aria-pressed="false">RSI &gt; 50 (ขาขึ้น)</button>
+    <button class="chip" type="button" data-drsi="50-65" aria-pressed="false">RSI 50–65 (โมเมนตัมสวย)</button>
+    <button class="chip" type="button" data-drsi="45-65" aria-pressed="false">RSI 45–65</button>
+    <button class="chip" type="button" data-drsi="lt30" aria-pressed="false">RSI &lt; 30</button>
+    <button class="chip" type="button" data-drsi="gt70" aria-pressed="false">RSI &gt; 70</button>
+    <button class="btn-ghost" type="button" id="dir-preset-starter" style="min-height:34px;padding:0 12px;font-size:12.5px;border-color:var(--li);color:var(--li)">★ สูตรแนะนำเริ่มต้น (เด่น 40 ∩ MA20 ∩ RSI 50–65)</button>
+  </div>
+  <div class="venn-strip" id="dir-venn">
+    <div class="venn-top">
+      <span class="venn-formula" id="dir-formula">กำลังโหลดข้อมูลจุดตัดทั้งตลาด...</span>
+    </div>
+    <div class="venn-combos" id="dir-combos"></div>
   </div>
 
   <div class="glass" style="margin-top:16px;padding:12px">
@@ -768,6 +810,99 @@ python3 trader-broker/ticket.py show</pre>
 <div class="view" id="v-bitcoin"></div>
 <div class="view" id="v-gold"></div>
 
+<!-- ===================== VIEW: PLANNER & JOURNAL ===================== -->
+<div class="view" id="v-planner">
+<section class="band"><div class="wrap">
+  <span class="tag">Compound Growth · Money Management · Persistent Journal</span>
+  <h1>วางแผนพอร์ตทบต้น & Trading Journal</h1>
+  <p class="lead">คำนวณระยะเวลาปั้นพอร์ตแบบตรงไปตรงมาตามงบ ความเสี่ยง (%) อัตราชนะ และ R:R พร้อมบันทึกสถิติการเทรดจริงของ Webull และ IC Markets ลงเครื่อง (เก็บใน <code>trader/journal.json</code>)</p>
+
+  <div class="glass" style="padding:18px;margin-top:16px">
+    <h2 style="margin:0 0 4px">1) วางแผนงบ & ดอกเบี้ยทบต้น (Compound Growth Planner)</h2>
+    <p class="note" style="margin:0">คำนวณจาก Expectancy จริงต่อไม้ (Win Rate × R:R − Loss Rate × 1R) ไม่ใช่การคาดเดา · รองรับทั้ง USD และ THB</p>
+    <div class="preset-row">
+      <button type="button" class="btn-ghost" id="cp-pre-5k">เป้า $1,000,000 ($5K · 1% · 1.5R)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-3k">เป้า $1,000,000 ($3K · 1% · 2R)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-thb">100,000 → 1,000,000 บาท (1% Risk)</button>
+      <button type="button" class="btn-ghost" id="cp-pre-journal">ดึงสถิติจริงจาก Journal</button>
+    </div>
+    <div class="planner-grid">
+      <div class="field"><label for="cp-cur">สกุลเงิน</label><select id="cp-cur"><option value="USD" selected>USD ($)</option><option value="THB">THB (฿)</option></select></div>
+      <div class="field"><label for="cp-start">เงินทุนเริ่มต้น</label><input id="cp-start" type="number" value="5000" min="1" step="100"></div>
+      <div class="field"><label for="cp-target">เป้าหมายพอร์ต</label><input id="cp-target" type="number" value="1000000" min="1" step="1000"></div>
+      <div class="field"><label for="cp-risk">ความเสี่ยงต่อไม้ (%)</label><input id="cp-risk" type="number" value="1.0" min="0.1" max="20" step="0.1"></div>
+      <div class="field"><label for="cp-wr">อัตราชนะ Win Rate (%)</label><input id="cp-wr" type="number" value="52" min="1" max="99" step="0.5"></div>
+      <div class="field"><label for="cp-rr">อัตราส่วน R:R เฉลี่ย</label><input id="cp-rr" type="number" value="1.5" min="0.1" max="10" step="0.1"></div>
+      <div class="field"><label for="cp-tpd">จำนวนไม้เฉลี่ยต่อวัน</label><input id="cp-tpd" type="number" value="1" min="0.1" max="20" step="0.1"></div>
+      <div class="field"><label for="cp-daysyr">วันเทรดต่อปี</label><select id="cp-daysyr"><option value="252" selected>252 วัน (หุ้นสหรัฐ)</option><option value="365">365 วัน (BTC / Gold 24 ชม.)</option></select></div>
+    </div>
+    <div class="kpi-deck" id="cp-kpis" style="margin-top:16px"></div>
+    <div id="cp-warn"></div>
+    <div class="panels" style="grid-template-columns:minmax(0,7fr) minmax(0,5fr);margin-top:16px">
+      <figure class="chartbox glass" style="margin:0">
+        <header><strong>เส้นโค้งการเติบโตแบบทบต้น (Log Scale)</strong><span id="cp-chart-sub">แผนหลัก vs Conservative (-20%) vs Optimistic (+20%)</span></header>
+        <svg id="cp-svg" style="display:block;width:100%;height:300px" role="img" aria-label="กราฟการเติบโตแบบทบต้น"></svg>
+        <p class="note">เป็นแบบจำลองคณิตศาสตร์เพื่อวางแผนความเสี่ยง ไม่ใช่การรับประกันผลตอบแทน · เมื่อพอร์ตใหญ่ขึ้น slippage และข้อจำกัดสภาพคล่องจะสูงขึ้น</p>
+      </figure>
+      <div class="panel glass">
+        <h3>ตารางหมุดหมาย (Milestones)</h3>
+        <div class="scroll"><table class="tbl" id="cp-tbl"><thead><tr><th>ระยะเวลา</th><th class="numcol">จำนวนไม้</th><th class="numcol">พอร์ตโดยประมาณ</th><th class="numcol">เสี่ยง/ไม้</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass" style="padding:18px;margin-top:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div>
+        <h2 style="margin:0 0 4px">2) Trading Journal (Webull & IC Markets)</h2>
+        <p class="note" style="margin:0">บันทึกทุกไม้จริงหรือ Paper พร้อมคำนวณ P&L, R-Multiple, Equity Curve และ Max Drawdown อัตโนมัติ</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn-ghost" id="j-export">Export CSV</button>
+      </div>
+    </div>
+
+    <form id="j-form" style="margin-top:14px">
+      <div class="planner-grid">
+        <div class="field"><label for="j-date">วันที่</label><input id="j-date" type="date" required></div>
+        <div class="field"><label for="j-room">ห้อง</label><select id="j-room"><option value="stocks">หุ้นสหรัฐ (Webull)</option><option value="bitcoin">Bitcoin (IC Markets)</option><option value="gold">ทองคำ CFD (IC Markets)</option></select></div>
+        <div class="field"><label for="j-broker">โบรกเกอร์</label><input id="j-broker" type="text" value="Webull" list="j-brokers"><datalist id="j-brokers"><option value="Webull"><option value="IC Markets"></datalist></div>
+        <div class="field"><label for="j-mode">โหมด</label><select id="j-mode"><option value="PAPER" selected>PAPER</option><option value="LIVE">LIVE</option></select></div>
+        <div class="field"><label for="j-sym">สัญลักษณ์</label><input id="j-sym" type="text" placeholder="TSLA, BTC-USD, XAUUSD" required></div>
+        <div class="field"><label for="j-side">ฝั่ง</label><select id="j-side"><option value="LONG">LONG (Buy)</option><option value="SHORT">SHORT (Sell)</option></select></div>
+        <div class="field"><label for="j-entry">ราคาเข้า (Entry)</label><input id="j-entry" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-stop">จุดตัดขาดทุน (Stop)</label><input id="j-stop" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-exit">ราคาออกจริง (Exit)</label><input id="j-exit" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-qty">จำนวน (หุ้น / BTC / oz)</label><input id="j-qty" type="number" step="any" min="0.0001" required></div>
+        <div class="field"><label for="j-setup">Setup / เหตุผล</label><input id="j-setup" type="text" placeholder="ORB 15m, Breakout 20d"></div>
+        <div class="field"><label for="j-note">บันทึกบทเรียน</label><input id="j-note" type="text" placeholder="ทำตามแผน / ใจร้อน"></div>
+      </div>
+      <div class="j-preview" id="j-preview">กรอก Entry / Stop / Exit / Qty เพื่อดูตัวอย่าง R-Multiple และ P&L อัตโนมัติ</div>
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button type="submit" class="btn">บันทึกเทรดลง Journal</button>
+        <span class="note" id="j-msg" style="margin:0"></span>
+      </div>
+    </form>
+
+    <div class="kpi-deck" id="j-kpis" style="margin-top:16px"></div>
+    <figure class="chartbox glass" style="margin:16px 0 0">
+      <header><strong>Equity Curve (Cumulative R)</strong><span id="j-chart-sub">เรียงตามลำดับวันที่เทรดจริงใน Journal</span></header>
+      <svg id="j-svg" style="display:block;width:100%;height:240px" role="img" aria-label="กราฟ Cumulative R จาก Trading Journal"></svg>
+    </figure>
+
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:16px 0 10px" id="j-filters">
+      <button type="button" class="chip" data-jf="all" aria-pressed="true">ทั้งหมด</button>
+      <button type="button" class="chip" data-jf="broker:Webull" aria-pressed="false">Webull</button>
+      <button type="button" class="chip" data-jf="broker:IC Markets" aria-pressed="false">IC Markets</button>
+      <button type="button" class="chip" data-jf="room:stocks" aria-pressed="false">หุ้นสหรัฐ</button>
+      <button type="button" class="chip" data-jf="room:bitcoin" aria-pressed="false">Bitcoin</button>
+      <button type="button" class="chip" data-jf="room:gold" aria-pressed="false">ทองคำ CFD</button>
+    </div>
+    <div class="scroll"><table class="tbl" id="j-tbl"><thead><tr><th>วันที่</th><th>ห้อง / โบรก</th><th>สินทรัพย์</th><th>ฝั่ง / โหมด</th><th class="numcol">Entry → Exit (SL)</th><th class="numcol">Qty</th><th class="numcol">P&L ($)</th><th class="numcol">R</th><th>Setup / บันทึก</th><th></th></tr></thead><tbody></tbody></table></div>
+  </div>
+</div></section>
+</div>
+
 <footer class="band" style="padding-block:20px"><div class="wrap">ซอฟต์แวร์นี้อ่านข้อมูลสาธารณะและคำนวณตัวเลขจากสกิลต้นฉบับเท่านั้น ไม่ใช่คำแนะนำการลงทุน · Paper trading เป็นค่าเริ่มต้น</div></footer>
 
 <script>
@@ -789,7 +924,7 @@ function setTheme(t){
   document.documentElement.setAttribute('data-theme',t);
   themeBtn.textContent=t==='dark'?'ธีม: มืด':'ธีม: สว่าง';
   try{localStorage.setItem('homeroom-theme',t)}catch(e){}
-  requestAnimationFrame(()=>{renderCandleChart();renderTMChart();if(roomData.bitcoin)drawRoomCharts('bitcoin',roomData.bitcoin.analysis);if(roomData.gold)drawRoomCharts('gold',roomData.gold.analysis)});
+  requestAnimationFrame(()=>{renderCandleChart();renderTMChart();if(roomData.bitcoin)drawRoomCharts('bitcoin',roomData.bitcoin.analysis);if(roomData.gold)drawRoomCharts('gold',roomData.gold.analysis);if(typeof renderPlanner==='function')renderPlanner();if(typeof drawJournalChart==='function')drawJournalChart()});
 }
 try{const saved=localStorage.getItem('homeroom-theme');if(saved==='light'||saved==='dark')setTheme(saved)}catch(e){}
 themeBtn.addEventListener('click',()=>setTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
@@ -832,7 +967,8 @@ const SN={breakout_20d:'ทะลุจุดสูงสุด 20 วัน',re
 
 document.getElementById('scanlead').textContent=`${SCAN.asof} · ${SCAN.ran} · สแกน ${SCAN.scanned.toLocaleString('en-US')} กราฟที่ผ่านเกณฑ์สภาพคล่อง จากทั้งหมด ${SCAN.universe.toLocaleString('en-US')} ตัว เจอ ${SCAN.total} ตัวที่เข้ารูปแบบ`;
 {
-  let scanPat='';
+  let scanPats=new Set();
+  let scanMatch='all';
   let scanRsi='';
   let scanQ='';
   let scanSort='vol';
@@ -842,17 +978,27 @@ document.getElementById('scanlead').textContent=`${SCAN.asof} · ${SCAN.ran} · 
 
   function drawScanBars(){
     document.getElementById('scancount').innerHTML=SCAN.counts.map(c=>{
-      const act=scanPat===c[0];
-      return `<div class="bar" role="button" tabindex="0" data-pat="${esc(c[0])}" title="คลิกเพื่อกรอง ${esc(SN[c[0]]||c[0])}" style="--c:${act?'var(--li)':'var(--cy)'};grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;cursor:pointer;padding:6px 8px;border-radius:10px;border:1px solid ${act?'var(--li)':'transparent'};background:${act?'rgba(107,230,176,.10)':'transparent'};transition:.15s"><span>${esc(SN[c[0]]||c[0])}</span><i style="width:${c[1]/mx*100}%"></i><span>${c[1]}</span></div>`;
+      const act=scanPats.has(c[0]);
+      return `<div class="bar" role="button" tabindex="0" data-pat="${esc(c[0])}" title="คลิกเพื่อติ๊ก/เอาออก ${esc(SN[c[0]]||c[0])}" style="--c:${act?'var(--li)':'var(--cy)'};grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;cursor:pointer;padding:6px 8px;border-radius:10px;border:1px solid ${act?'var(--li)':'transparent'};background:${act?'rgba(107,230,176,.10)':'transparent'};transition:.15s"><span>${act?'☑ ':'☐ '}${esc(SN[c[0]]||c[0])}</span><i style="width:${c[1]/mx*100}%"></i><span>${c[1]}</span></div>`;
     }).join('');
   }
   function drawScanChips(){
-    document.getElementById('scan-pat-chips').innerHTML=patDefs.map(p=>`<button type="button" class="chip" data-pat="${p[0]}" aria-pressed="${scanPat===p[0]}">${p[1]}</button>`).join('');
+    const patHtml=patDefs.map(p=>{
+      const isAll=p[0]==='';
+      const on=isAll?scanPats.size===0:scanPats.has(p[0]);
+      return `<button type="button" class="chip${isAll?'':' multi'}" data-pat="${p[0]}" aria-pressed="${on}">${p[1]}</button>`;
+    }).join('');
+    const modeHtml=`<button type="button" class="chip" data-smode="all" aria-pressed="${scanMatch==='all'}" style="margin-left:4px;font-size:12px;min-height:30px">จุดตัด AND</button><button type="button" class="chip" data-smode="any" aria-pressed="${scanMatch==='any'}" style="font-size:12px;min-height:30px">รวม OR</button>`;
+    document.getElementById('scan-pat-chips').innerHTML=patHtml+modeHtml;
     document.getElementById('scan-rsi-chips').innerHTML=rsiDefs.map(r=>`<button type="button" class="chip" data-rsi="${r[0]}" aria-pressed="${scanRsi===r[0]}">${r[1]}</button>`).join('');
   }
   function drawScanTable(){
+    const wanted=[...scanPats];
     let rows=SCAN.hits.filter(h=>{
-      if(scanPat&&!h[3].includes(scanPat))return false;
+      if(wanted.length){
+        const ok=scanMatch==='all'?wanted.every(w=>h[3].includes(w)):wanted.some(w=>h[3].includes(w));
+        if(!ok)return false;
+      }
       if(scanRsi==='mid'&&(h[2]<45||h[2]>65))return false;
       if(scanRsi==='low'&&h[2]>=35)return false;
       if(scanRsi==='high'&&h[2]<=65)return false;
@@ -863,17 +1009,23 @@ document.getElementById('scanlead').textContent=`${SCAN.asof} · ${SCAN.ran} · 
     else if(scanSort==='rsi_desc')rows=[...rows].sort((a,b)=>b[2]-a[2]);
     else if(scanSort==='price_desc')rows=[...rows].sort((a,b)=>b[1]-a[1]);
     document.getElementById('scan-showing').textContent=`· แสดง ${rows.length}/${SCAN.hits.length} ตัว`;
-    document.querySelector('#scantbl tbody').innerHTML=rows.length?rows.map(h=>`<tr data-open-sym="${esc(h[0])}" style="cursor:pointer"><td><b>${esc(h[0])}</b></td><td class="numcol">${fmtNum(h[1])}</td><td class="numcol">${h[2]}</td><td>${h[3].map(x=>esc(SN[x]||x)).join(', ')}</td><td class="numcol"><button class="btn-ghost" type="button" data-open-sym="${esc(h[0])}" style="min-height:32px;padding:0 10px;font-size:12.5px">ดู 11 สกิล →</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:18px">ไม่มีหุ้นใน 40 ตัวที่ตรงเงื่อนไขนี้ ลองเปลี่ยนตัวกรองครับ</td></tr>';
+    document.querySelector('#scantbl tbody').innerHTML=rows.length?rows.map(h=>`<tr data-open-sym="${esc(h[0])}" style="cursor:pointer"><td><b>${esc(h[0])}</b></td><td class="numcol">${fmtNum(h[1])}</td><td class="numcol">${h[2]}</td><td>${h[3].map(x=>esc(SN[x]||x)).join(', ')}</td><td class="numcol"><button class="btn-ghost" type="button" data-open-sym="${esc(h[0])}" style="min-height:32px;padding:0 10px;font-size:12.5px">ดู 11 สกิล →</button></td></tr>`).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--y);padding:18px">ไม่มีหุ้นใน 40 ตัวที่ตรงจุดตัดนี้ (ลองดูทั้งหมด 622 ตัวที่แท็บ "รายชื่อหุ้น (5,904)" หรือสลับเป็นโหมด OR ครับ)</td></tr>';
   }
   function renderScan(){drawScanBars();drawScanChips();drawScanTable();}
   document.getElementById('scancount').addEventListener('click',e=>{
     const b=e.target.closest('[data-pat]');if(!b)return;
-    scanPat=scanPat===b.dataset.pat?'':b.dataset.pat;
+    const p=b.dataset.pat;
+    if(scanPats.has(p))scanPats.delete(p);else scanPats.add(p);
     renderScan();
   });
   document.getElementById('scan-pat-chips').addEventListener('click',e=>{
-    const b=e.target.closest('button');if(!b)return;
-    scanPat=b.dataset.pat;
+    const mb=e.target.closest('[data-smode]');
+    if(mb){scanMatch=mb.dataset.smode;renderScan();return;}
+    const b=e.target.closest('[data-pat]');if(!b)return;
+    const p=b.dataset.pat;
+    if(!p)scanPats.clear();
+    else if(scanPats.has(p))scanPats.delete(p);
+    else scanPats.add(p);
     renderScan();
   });
   document.getElementById('scan-rsi-chips').addEventListener('click',e=>{
@@ -1253,19 +1405,57 @@ async function copy(btn,text){
 list.addEventListener('click',e=>{const b=e.target.closest('.cp');if(b)copy(b,b.dataset.c)});
 document.getElementById('cp-cmds').addEventListener('click',e=>copy(e.currentTarget,document.getElementById('cmdtext').textContent));
 
-/* ===================== LIVE DIRECTORY (5,904 US STOCKS) ===================== */
-let dirState={q:'',mode:'all',page:1,pages:1,loaded:false};
+/* ===================== LIVE DIRECTORY (5,904 US STOCKS + VENN INTERSECTION) ===================== */
+let dirState={q:'',onlyHits:false,onlyScanned:false,minSetups:0,rsi:'',match:'all',setups:new Set(),page:1,pages:1,loaded:false,combos:[]};
 const dirBody=document.querySelector('#dirtbl tbody');
 const dirLead=document.getElementById('dir-lead');
 const dirInfo=document.getElementById('dir-info');
 const dirPrev=document.getElementById('dir-prev');
 const dirNext=document.getElementById('dir-next');
+const dirFormula=document.getElementById('dir-formula');
+const dirCombos=document.getElementById('dir-combos');
+const dirMatchAll=document.getElementById('dir-match-all');
+const dirMatchAny=document.getElementById('dir-match-any');
+const SN_SHORT={breakout_20d:'ทะลุ 20 วัน',reclaim_ma20:'กลับเหนือ MA20',bull_flag:'ธงขาขึ้น',oversold:'RSI < 30',oversold_bounce:'เด้งจากขายมากเกิน'};
+const RSI_LABELS={gt50:'RSI > 50','50-65':'RSI 50–65','45-65':'RSI 45–65',lt30:'RSI < 30',gt70:'RSI > 70'};
+
+function renderDirVenn(d){
+  const parts=[];
+  if(dirState.onlyHits)parts.push('ติดสแกนเด่น (40)');
+  if(dirState.onlyScanned)parts.push(`ติดสแกนทั้งหมด (${d.hits_scanned})`);
+  if(dirState.minSetups>=2)parts.push('จุดตัด ≥ 2 หมวด');
+  [...dirState.setups].forEach(s=>parts.push(SN_SHORT[s]||s));
+  if(dirState.rsi&&RSI_LABELS[dirState.rsi])parts.push(RSI_LABELS[dirState.rsi]);
+  const op=dirState.match==='all'?' ∩ ':' ∪ ';
+  const modeLbl=dirState.match==='all'?'จุดตัด (AND)':'รวม (OR)';
+  if(parts.length){
+    dirFormula.textContent=`${modeLbl}: ${parts.join(op)} → พบ ${d.total.toLocaleString('en-US')} ตัว`;
+  }else{
+    dirFormula.textContent=`แสดงทั้งหมด ${d.total.toLocaleString('en-US')} ตัว · ติดสแกนทั้งหมด ${d.hits_scanned} ตัว · ซ้อนกัน ≥ 2 หมวด ${d.overlap_count} ตัว`;
+  }
+  const comboList=d.combos||[];
+  const btns=comboList.map(c=>`<button type="button" class="venn-combo-btn" data-combo="${esc(c.setups.join(','))}">${c.setups.map(s=>esc(SN_SHORT[s]||s)).join(' ∩ ')} (${c.count} ตัว)</button>`).join('');
+  let emptyNote='';
+  if(d.total===0&&dirState.match==='all'&&dirState.setups.has('breakout_20d')&&dirState.setups.has('oversold')){
+    emptyNote=`<div class="venn-empty">ไม่มีหุ้นที่ทะลุ High 20 วันพร้อมกับ RSI &lt; 30 ในวันเดียวกันได้ตามหลักคณิตศาสตร์ — ลองกดจุดตัดที่มีจริงด้านล่าง หรือสลับเป็นโหมดรวม (OR) ครับ</div>`;
+  }else if(d.total===0&&dirState.match==='all'&&parts.length>=2){
+    emptyNote=`<div class="venn-empty">ไม่มีหุ้นที่ซ้อนกันครบทุกวงกลมที่คุณติ๊กในวันนี้ — ลองกดจุดตัดที่มีหุ้นจริงด้านล่าง หรือสลับเป็นโหมดรวม (OR) ครับ</div>`;
+  }
+  dirCombos.innerHTML=`<span style="font-size:12px;color:var(--dim)">จุดตัดที่มีหุ้นจริงวันนี้:</span>${btns||'<span style="font-size:12px;color:var(--dim)">ไม่มีรายการซ้อนกัน</span>'}${emptyNote}`;
+}
 
 async function loadDirectory(){
-  const params=new URLSearchParams({page:String(dirState.page),limit:'60'});
+  const params=new URLSearchParams({page:String(dirState.page),limit:'60',match:dirState.match});
   if(dirState.q.trim())params.set('q',dirState.q.trim());
   if(dirState.onlyHits)params.set('only_hits','1');
-  if(dirState.setups&&dirState.setups.size)params.set('setup',[...dirState.setups].join(','));
+  if(dirState.onlyScanned)params.set('only_scanned','1');
+  if(dirState.minSetups>=2)params.set('min_setups',String(dirState.minSetups));
+  if(dirState.setups.size)params.set('setup',[...dirState.setups].join(','));
+  if(dirState.rsi==='gt50')params.set('rsi_min','50');
+  else if(dirState.rsi==='50-65'){params.set('rsi_min','50');params.set('rsi_max','65');}
+  else if(dirState.rsi==='45-65'){params.set('rsi_min','45');params.set('rsi_max','65');}
+  else if(dirState.rsi==='lt30')params.set('rsi_max','30');
+  else if(dirState.rsi==='gt70')params.set('rsi_min','70');
   dirBody.innerHTML='<tr><td colspan="6" style="text-align:center;padding:24px"><span class="loader"></span> กำลังโหลดรายชื่อหุ้น...</td></tr>';
   try{
     const res=await fetch('/api/stocks?'+params.toString());
@@ -1273,16 +1463,18 @@ async function loadDirectory(){
     const d=await res.json();
     dirState.loaded=true;
     dirState.pages=d.pages;
-    dirLead.textContent=`มีหุ้นสหรัฐทั้งหมด ${d.universe_total.toLocaleString('en-US')} ตัว (จาก Nasdaq Trader) · ติดสแกนเด่น ${d.hits_featured} ตัว · เลือกหลายปุ่มกรองพร้อมกันได้ · คลิกหุ้นตัวไหนก็ได้เพื่อรันครบ 11 สกิลทันที`;
+    dirState.combos=d.combos||[];
+    dirLead.textContent=`หุ้นสหรัฐทั้งหมด ${d.universe_total.toLocaleString('en-US')} ตัว · ติดสแกนเต็ม ${d.hits_scanned} ตัว (เด่น ${d.hits_featured} ตัว · ซ้อนกัน ≥2 หมวด ${d.overlap_count} ตัว) · ติ๊กหลายกล่องพร้อมกันได้`;
     dirInfo.textContent=`แสดงหน้า ${d.page} / ${d.pages} (พบ ${d.total.toLocaleString('en-US')} ตัว)`;
     dirPrev.disabled=d.page<=1;
     dirNext.disabled=d.page>=d.pages;
+    renderDirVenn(d);
     if(!d.items.length){
-      dirBody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:24px">ไม่พบหุ้นที่ตรงกับเงื่อนไข</td></tr>';
+      dirBody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--dim);padding:24px">ไม่พบหุ้นที่ตรงกับจุดตัดนี้</td></tr>';
       return;
     }
     dirBody.innerHTML=d.items.map(r=>`<tr data-open-sym="${esc(r.symbol)}" style="cursor:pointer">
-      <td><b class="mono" style="color:var(--cy);font-size:15px">${esc(r.symbol)}</b></td>
+      <td><b class="mono" style="color:var(--cy);font-size:15px">${esc(r.symbol)}</b>${r.featured?' <span class="pill pass" style="font-size:10px;padding:1px 6px">TOP 40</span>':''}</td>
       <td>${esc(r.name)}</td>
       <td class="numcol">${r.price!=null?fmtUSD(r.price):'—'}</td>
       <td class="numcol">${r.rsi!=null?r.rsi:'—'}</td>
@@ -1296,12 +1488,22 @@ async function loadDirectory(){
 }
 
 function syncDirChips(){
-  const isAll=!dirState.onlyHits&&(!dirState.setups||dirState.setups.size===0);
+  const isAll=!dirState.onlyHits&&!dirState.onlyScanned&&dirState.minSetups<2&&dirState.setups.size===0&&!dirState.rsi;
   document.querySelectorAll('.dir-tools .chip').forEach(x=>{
     const k=x.dataset.dir;
-    const on=k==='all'?isAll:(k==='hits'?!!dirState.onlyHits:(dirState.setups&&dirState.setups.has(k)));
+    let on=false;
+    if(k==='all')on=isAll;
+    else if(k==='hits')on=dirState.onlyHits;
+    else if(k==='scanned')on=dirState.onlyScanned;
+    else if(k==='overlap')on=dirState.minSetups>=2;
+    else on=dirState.setups.has(k);
     x.setAttribute('aria-pressed',on?'true':'false');
   });
+  document.querySelectorAll('#dir-rsi-tools .chip').forEach(x=>{
+    x.setAttribute('aria-pressed',x.dataset.drsi===dirState.rsi?'true':'false');
+  });
+  dirMatchAll.setAttribute('aria-pressed',dirState.match==='all'?'true':'false');
+  dirMatchAny.setAttribute('aria-pressed',dirState.match==='any'?'true':'false');
 }
 
 let dirTimer=null;
@@ -1311,25 +1513,331 @@ document.getElementById('dir-q').addEventListener('input',e=>{
 });
 document.querySelectorAll('.dir-tools .chip').forEach(b=>b.addEventListener('click',()=>{
   const k=b.dataset.dir;
-  if(!dirState.setups)dirState.setups=new Set();
   if(k==='all'){
-    dirState.onlyHits=false;
-    dirState.setups.clear();
+    dirState.onlyHits=false;dirState.onlyScanned=false;dirState.minSetups=0;dirState.rsi='';dirState.setups.clear();
   }else if(k==='hits'){
     dirState.onlyHits=!dirState.onlyHits;
+  }else if(k==='scanned'){
+    dirState.onlyScanned=!dirState.onlyScanned;
+  }else if(k==='overlap'){
+    dirState.minSetups=dirState.minSetups>=2?0:2;
   }else{
     if(dirState.setups.has(k))dirState.setups.delete(k);
     else dirState.setups.add(k);
   }
-  dirState.page=1;
-  syncDirChips();
-  loadDirectory();
+  dirState.page=1;syncDirChips();loadDirectory();
 }));
+document.getElementById('dir-rsi-tools').addEventListener('click',e=>{
+  const b=e.target.closest('[data-drsi]');if(!b)return;
+  dirState.rsi=b.dataset.drsi;dirState.page=1;
+  syncDirChips();loadDirectory();
+});
+document.getElementById('dir-preset-starter').addEventListener('click',()=>{
+  dirState.onlyHits=true;dirState.onlyScanned=false;dirState.minSetups=0;
+  dirState.setups=new Set(['reclaim_ma20']);dirState.match='all';dirState.rsi='50-65';dirState.page=1;
+  syncDirChips();loadDirectory();
+});
+dirMatchAll.addEventListener('click',()=>{dirState.match='all';dirState.page=1;syncDirChips();loadDirectory();});
+dirMatchAny.addEventListener('click',()=>{dirState.match='any';dirState.page=1;syncDirChips();loadDirectory();});
+dirCombos.addEventListener('click',e=>{
+  const b=e.target.closest('[data-combo]');if(!b)return;
+  dirState.onlyHits=false;dirState.onlyScanned=false;dirState.minSetups=0;dirState.rsi='';
+  dirState.setups=new Set(b.dataset.combo.split(',').filter(Boolean));
+  dirState.match='all';dirState.page=1;
+  syncDirChips();loadDirectory();
+});
 dirPrev.addEventListener('click',()=>{if(dirState.page>1){dirState.page--;loadDirectory()}});
 dirNext.addEventListener('click',()=>{if(dirState.page<dirState.pages){dirState.page++;loadDirectory()}});
 document.getElementById('dirtbl').addEventListener('click',e=>{
   const b=e.target.closest('[data-open-sym]');if(b)openTicker(b.dataset.openSym);
 });
+
+/* ===================== PLANNER (COMPOUND GROWTH) & TRADING JOURNAL ===================== */
+let journalEntries=[];
+let journalStats={total:0,wins:0,losses:0,win_rate:0,avg_r:0,total_pnl:0,profit_factor:null,max_drawdown_r:0,equity_curve:[]};
+let journalFilter='all';
+let journalLoaded=false;
+const cpMoney=(v,cur)=>cur==='THB'?'฿'+Math.round(v).toLocaleString('en-US'):(Math.abs(v)>=1000?'$'+Math.round(v).toLocaleString('en-US'):'$'+Number(v).toFixed(2));
+
+function renderPlanner(){
+  const svgEl=document.getElementById('cp-svg');
+  if(!svgEl)return;
+  const cur=document.getElementById('cp-cur').value;
+  const start=Math.max(1,Number(document.getElementById('cp-start').value)||5000);
+  const target=Math.max(1,Number(document.getElementById('cp-target').value)||1000000);
+  const riskPct=Math.max(0.05,Number(document.getElementById('cp-risk').value)||1.0);
+  const wr=Math.min(99,Math.max(1,Number(document.getElementById('cp-wr').value)||52))/100;
+  const rr=Math.max(0.05,Number(document.getElementById('cp-rr').value)||1.5);
+  const tpd=Math.max(0.05,Number(document.getElementById('cp-tpd').value)||1);
+  const daysYr=Number(document.getElementById('cp-daysyr').value)||252;
+
+  const expR=wr*rr-(1-wr)*1.0;
+  const gRate=(riskPct/100)*expR; // fractional growth per trade
+  const needTrades=(target>start&&gRate>0)?Math.ceil(Math.log(target/start)/Math.log(1+gRate)):null;
+  const needDays=needTrades!=null?Math.ceil(needTrades/tpd):null;
+  const needMonths=needDays!=null?(needDays/(daysYr/12)):null;
+  const needYears=needDays!=null?(needDays/daysYr):null;
+  const dd5=(1-Math.pow(1-riskPct/100,5))*100;
+  const dd10=(1-Math.pow(1-riskPct/100,10))*100;
+
+  document.getElementById('cp-kpis').innerHTML=`
+    <div class="kpi" style="--kc:${expR>0?'var(--li)':'var(--co)'}"><small>Expectancy ต่อไม้</small><strong style="color:${expR>0?'var(--li)':'var(--co)'}">${expR>=0?'+':''}${expR.toFixed(3)}R</strong><span>${gRate>=0?'+':''}${(gRate*100).toFixed(2)}% ของพอร์ต/ไม้</span></div>
+    <div class="kpi" style="--kc:var(--cy)"><small>จำนวนไม้ที่ต้องเทรด</small><strong>${needTrades!=null?needTrades.toLocaleString('en-US')+' ไม้':(target<=start?'ถึงเป้าแล้ว':'ไม่ถึงเป้า')}</strong><span>เฉลี่ย ${tpd} ไม้/วันเทรด</span></div>
+    <div class="kpi" style="--kc:var(--y)"><small>ระยะเวลาถึงเป้า</small><strong>${needDays!=null?needDays.toLocaleString('en-US')+' วัน':'—'}</strong><span>${needYears!=null?`${needMonths.toFixed(1)} เดือน · ${needYears.toFixed(2)} ปี`:'ต้องมี Expectancy > 0'}</span></div>
+    <div class="kpi" style="--kc:var(--cy2)"><small>เสี่ยงต่อไม้ (${riskPct}%)</small><strong>${cpMoney(start*riskPct/100,cur)}</strong><span>เมื่อถึงเป้า: ${cpMoney(target*riskPct/100,cur)}/ไม้</span></div>
+    <div class="kpi" style="--kc:var(--co)"><small>แพ้ติดกัน 5 / 10 ไม้</small><strong style="color:var(--co)">-${dd5.toFixed(1)}% / -${dd10.toFixed(1)}%</strong><span>คำนวณแบบทบต้นลดตามพอร์ต</span></div>`;
+
+  const warnEl=document.getElementById('cp-warn');
+  const warns=[];
+  if(expR<=0)warns.push('Expectancy ติดลบหรือเท่ากับศูนย์ (ขาดทุนสะสม) — ต้องเพิ่ม Win Rate หรือ R:R หรือกรองจังหวะให้เข้มขึ้นก่อนทบต้น');
+  if(riskPct>2)warns.push(`ความเสี่ยง ${riskPct}% ต่อไม้สูงมาก! หากแพ้ติด 10 ไม้พอร์ตจะหายไป -${dd10.toFixed(1)}% และจะกู้คืนยากมาก`);
+  if(target>=250000&&cur==='USD')warns.push('ข้อควรระวังพอร์ตใหญ่: เมื่อเงินต้นเกิน $100K–$250K แรงกระทบราคา (Slippage) และสภาพคล่องอาจทำให้ผลตอบแทนจริงช้ากว่าแบบจำลอง');
+  if(warns.length){
+    warnEl.className='j-warn';
+    warnEl.innerHTML='<b>ข้อเตือนความเสี่ยงตามจริง:</b> '+warns.map(esc).join(' · ');
+  }else{
+    warnEl.className='j-ok';
+    warnEl.innerHTML='วินัยความเสี่ยงอยู่ในเกณฑ์ดี (≤ 2% ต่อไม้ และ Expectancy เป็นบวก) · รักษา Risk Check ให้ผ่าน PASS ทุกไม้ก่อนขยายขนาดพอร์ตครับ';
+  }
+
+  // Milestone table
+  const tbody=document.querySelector('#cp-tbl tbody');
+  const marks=[
+    ['3 เดือน',Math.round(daysYr*0.25*tpd)],
+    ['6 เดือน',Math.round(daysYr*0.5*tpd)],
+    ['1 ปี',Math.round(daysYr*tpd)],
+    ['2 ปี',Math.round(daysYr*2*tpd)],
+    ['3 ปี',Math.round(daysYr*3*tpd)],
+  ];
+  if(needTrades!=null&&needTrades>0)marks.push([`วันถึงเป้า (${needYears.toFixed(1)} ปี)`,needTrades]);
+  tbody.innerHTML=marks.map(m=>{
+    const bal=gRate>-1?start*Math.pow(1+gRate,m[1]):0;
+    return `<tr><td><b>${esc(m[0])}</b></td><td class="numcol">${m[1].toLocaleString('en-US')}</td><td class="numcol" style="color:${bal>=target?'var(--li)':'var(--cy)'}"><b>${cpMoney(bal,cur)}</b></td><td class="numcol">${cpMoney(bal*riskPct/100,cur)}</td></tr>`;
+  }).join('');
+
+  // Log-scale 3-curve SVG
+  const W=svgEl.clientWidth||560,Hh=svgEl.clientHeight||300;
+  if(!W||!Hh)return;
+  const v=cs(),cy=v('--cy'),li=v('--li'),yCol=v('--y'),dim=v('--dim'),line=v('--line');
+  const maxN=needTrades!=null?Math.min(4000,Math.max(120,Math.ceil(needTrades*1.1))):Math.round(daysYr*2*tpd);
+  const steps=40;
+  const series=[
+    {g:gRate,col:cy,dash:'',lbl:'แผนหลัก',glow:true},
+    {g:gRate*0.8,col:yCol,dash:'5 4',lbl:'-20% Edge',glow:false},
+    {g:gRate*1.2,col:li,dash:'4 4',lbl:'+20% Edge',glow:false},
+  ];
+  const allVals=[Math.log10(Math.max(1,start)),Math.log10(Math.max(1,target))];
+  series.forEach(s=>{for(let i=0;i<=steps;i++){const n=maxN*i/steps;const val=s.g>-0.99?start*Math.pow(1+s.g,n):start;allVals.push(Math.log10(Math.max(1,val)));}});
+  const minL=Math.min(...allVals),maxL=Math.max(...allVals),span=(maxL-minL)||1;
+  const pl=12,pr=78,pt=16,pb=28;
+  const y=val=>pt+(maxL-Math.log10(Math.max(1,val)))/span*(Hh-pt-pb);
+  const x=i=>pl+(i/steps)*(W-pl-pr);
+  let o=`<defs><filter id="cpGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  for(let k=0;k<=4;k++){
+    const lv=minL+span*k/4,val=Math.pow(10,lv);
+    o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(val)}" y2="${y(val)}" stroke="${line}"/><text x="${W-pr+6}" y="${y(val)+4}" fill="${dim}" font-size="10" font-family="IBM Plex Mono">${esc(cpMoney(val,cur))}</text>`;
+  }
+  o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(target)}" y2="${y(target)}" stroke="${li}" stroke-dasharray="3 3" stroke-width="1.3"/>`;
+  series.forEach(s=>{
+    const pts=[];
+    for(let i=0;i<=steps;i++){
+      const n=maxN*i/steps;
+      const val=s.g>-0.99?start*Math.pow(1+s.g,n):start;
+      pts.push(`${x(i).toFixed(1)},${Math.max(pt,Math.min(Hh-pb,y(val))).toFixed(1)}`);
+    }
+    o+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${s.col}" stroke-width="${s.glow?2.4:1.6}"${s.dash?` stroke-dasharray="${s.dash}"`:''}${s.glow?' filter="url(#cpGlow)"':''}/>`;
+  });
+  [0,0.5,1].forEach(f=>{
+    const tr=Math.round(maxN*f),yr=(tr/(daysYr*tpd)).toFixed(1);
+    o+=`<text x="${x(Math.round(steps*f))}" y="${Hh-8}" fill="${dim}" font-size="10" font-family="IBM Plex Mono" text-anchor="${f===0?'start':(f===1?'end':'middle')}">${tr} ไม้ (${yr} ปี)</text>`;
+  });
+  svgEl.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+  svgEl.innerHTML=o;
+}
+
+['cp-cur','cp-start','cp-target','cp-risk','cp-wr','cp-rr','cp-tpd','cp-daysyr'].forEach(id=>{
+  document.getElementById(id).addEventListener('input',renderPlanner);
+  document.getElementById(id).addEventListener('change',renderPlanner);
+});
+document.getElementById('cp-pre-5k').addEventListener('click',()=>{
+  document.getElementById('cp-cur').value='USD';document.getElementById('cp-start').value='5000';document.getElementById('cp-target').value='1000000';
+  document.getElementById('cp-risk').value='1.0';document.getElementById('cp-wr').value='52';document.getElementById('cp-rr').value='1.5';
+  document.getElementById('cp-tpd').value='1';document.getElementById('cp-daysyr').value='252';renderPlanner();
+});
+document.getElementById('cp-pre-3k').addEventListener('click',()=>{
+  document.getElementById('cp-cur').value='USD';document.getElementById('cp-start').value='3000';document.getElementById('cp-target').value='1000000';
+  document.getElementById('cp-risk').value='1.0';document.getElementById('cp-wr').value='45';document.getElementById('cp-rr').value='2.0';
+  document.getElementById('cp-tpd').value='1';document.getElementById('cp-daysyr').value='252';renderPlanner();
+});
+document.getElementById('cp-pre-thb').addEventListener('click',()=>{
+  document.getElementById('cp-cur').value='THB';document.getElementById('cp-start').value='100000';document.getElementById('cp-target').value='1000000';
+  document.getElementById('cp-risk').value='1.0';document.getElementById('cp-wr').value='52';document.getElementById('cp-rr').value='1.5';
+  document.getElementById('cp-tpd').value='1';document.getElementById('cp-daysyr').value='252';renderPlanner();
+});
+document.getElementById('cp-pre-journal').addEventListener('click',()=>{
+  if(!journalStats.total){document.getElementById('j-msg').textContent='ยังไม่มีข้อมูลใน Journal — ลองบันทึกเทรดก่อนครับ';return;}
+  document.getElementById('cp-wr').value=String(Math.max(1,journalStats.win_rate));
+  const wins=journalEntries.filter(e=>Number(e.r_multiple)>0);
+  const losses=journalEntries.filter(e=>Number(e.r_multiple)<0);
+  if(wins.length&&losses.length){
+    const avgW=wins.reduce((a,b)=>a+Number(b.r_multiple),0)/wins.length;
+    const avgL=Math.abs(losses.reduce((a,b)=>a+Number(b.r_multiple),0)/losses.length);
+    if(avgL>0)document.getElementById('cp-rr').value=(avgW/avgL).toFixed(2);
+  }
+  renderPlanner();
+});
+
+// Default journal date = today ICT
+try{document.getElementById('j-date').value=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok'}).format(new Date());}catch(e){}
+document.getElementById('j-room').addEventListener('change',e=>{
+  document.getElementById('j-broker').value=e.target.value==='stocks'?'Webull':'IC Markets';
+});
+function updateJournalPreview(){
+  const side=document.getElementById('j-side').value;
+  const en=Number(document.getElementById('j-entry').value);
+  const st=Number(document.getElementById('j-stop').value);
+  const ex=Number(document.getElementById('j-exit').value);
+  const q=Number(document.getElementById('j-qty').value);
+  const el=document.getElementById('j-preview');
+  if(!(en>0&&st>0&&ex>0&&q>0)){el.textContent='กรอก Entry / Stop / Exit / Qty เพื่อดูตัวอย่าง R-Multiple และ P&L อัตโนมัติ';return;}
+  const sign=side==='LONG'?1:-1,riskU=Math.abs(en-st),pnl=sign*(ex-en)*q,rm=riskU>0?(sign*(ex-en))/riskU:0;
+  el.innerHTML=`ตัวอย่าง: P&L <b style="color:${pnl>=0?'var(--li)':'var(--co)'}">${pnl>=0?'+':''}${fmtUSD(pnl)}</b> · R-Multiple <b style="color:${rm>=0?'var(--li)':'var(--co)'}">${rm>=0?'+':''}${rm.toFixed(2)}R</b> · ความเสี่ยง ${fmtUSD(riskU*q)}`;
+}
+['j-side','j-entry','j-stop','j-exit','j-qty'].forEach(id=>document.getElementById(id).addEventListener('input',updateJournalPreview));
+
+function drawJournalChart(){
+  const svgEl=document.getElementById('j-svg');
+  if(!svgEl)return;
+  const W=svgEl.clientWidth||560,Hh=svgEl.clientHeight||240;
+  if(!W||!Hh)return;
+  const v=cs(),cy=v('--cy'),li=v('--li'),co=v('--co'),dim=v('--dim'),line=v('--line');
+  const curve=journalStats.equity_curve||[];
+  if(!curve.length){
+    svgEl.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+    svgEl.innerHTML=`<text x="${W/2}" y="${Hh/2}" fill="${dim}" font-size="13.5" text-anchor="middle" font-family="IBM Plex Sans Thai Looped">ยังไม่มีไม้เทรดใน Journal — บันทึกไม้แรกด้านบนเพื่อสร้าง Equity Curve ครับ</text>`;
+    return;
+  }
+  const ptsData=[{idx:0,cum_r:0},...curve];
+  const vals=ptsData.map(p=>p.cum_r);
+  const loV=Math.min(0,...vals),hiV=Math.max(1,...vals),pad=(hiV-loV)*0.12||1,ymin=loV-pad,ymax=hiV+pad;
+  const pl=14,pr=56,pt=14,pb=24;
+  const y=r=>pt+(ymax-r)/(ymax-ymin)*(Hh-pt-pb);
+  const x=i=>pl+(i/Math.max(1,ptsData.length-1))*(W-pl-pr);
+  let o=`<defs><filter id="jGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  for(let k=0;k<=4;k++){const r=ymin+(ymax-ymin)*k/4;o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(r)}" y2="${y(r)}" stroke="${line}"/><text x="${W-pr+6}" y="${y(r)+4}" fill="${dim}" font-size="10" font-family="IBM Plex Mono">${r.toFixed(1)}R</text>`;}
+  o+=`<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="${dim}" stroke-dasharray="4 4"/>`;
+  const polyPts=ptsData.map((p,i)=>`${x(i).toFixed(1)},${y(p.cum_r).toFixed(1)}`).join(' ');
+  const lastR=ptsData[ptsData.length-1].cum_r;
+  o+=`<polyline points="${polyPts}" fill="none" stroke="${lastR>=0?li:co}" stroke-width="2.4" filter="url(#jGlow)"/>`;
+  ptsData.forEach((p,i)=>{if(i>0)o+=`<circle cx="${x(i)}" cy="${y(p.cum_r)}" r="3.4" fill="${cy}"/>`;});
+  svgEl.setAttribute('viewBox',`0 0 ${W} ${Hh}`);
+  svgEl.innerHTML=o;
+}
+
+function renderJournal(){
+  const s=journalStats;
+  document.getElementById('j-kpis').innerHTML=`
+    <div class="kpi" style="--kc:var(--cy)"><small>จำนวนไม้ทั้งหมด</small><strong>${s.total}</strong><span>ชนะ ${s.wins} · แพ้ ${s.losses}</span></div>
+    <div class="kpi" style="--kc:${s.win_rate>=50?'var(--li)':'var(--y)'}"><small>Win Rate จริง</small><strong>${s.total?s.win_rate+'%':'—'}</strong><span>อัปเดตสดทุกการบันทึก</span></div>
+    <div class="kpi" style="--kc:${s.avg_r>=0?'var(--li)':'var(--co)'}"><small>ค่าเฉลี่ย R/ไม้</small><strong style="color:${s.avg_r>=0?'var(--li)':'var(--co)'}">${s.total?(s.avg_r>=0?'+':'')+s.avg_r+'R':'—'}</strong><span>Max DD: -${s.max_drawdown_r||0}R</span></div>
+    <div class="kpi" style="--kc:${s.total_pnl>=0?'var(--li)':'var(--co)'}"><small>P&L สะสม ($)</small><strong style="color:${s.total_pnl>=0?'var(--li)':'var(--co)'}">${s.total?(s.total_pnl>=0?'+':'')+fmtUSD(s.total_pnl):'—'}</strong><span>รวมทุกไม้ที่แสดง</span></div>
+    <div class="kpi" style="--kc:var(--cy2)"><small>Profit Factor</small><strong>${s.profit_factor!=null?s.profit_factor:'—'}</strong><span>กำไรรวม ÷ ขาดทุนรวม</span></div>`;
+  const tbody=document.querySelector('#j-tbl tbody');
+  if(!journalEntries.length){
+    tbody.innerHTML='<tr><td colspan="10" style="text-align:center;color:var(--dim);padding:18px">ยังไม่มีรายการใน Journal</td></tr>';
+  }else{
+    tbody.innerHTML=[...journalEntries].reverse().map(e=>{
+      const pos=Number(e.pnl_usd)>=0;
+      return `<tr>
+        <td class="mono">${esc(e.date)}</td>
+        <td>${esc(RN[e.room]||e.room)}<div style="font-size:11px;color:var(--dim)">${esc(e.broker)}</div></td>
+        <td><b class="mono" style="color:var(--cy)">${esc(e.symbol)}</b></td>
+        <td><span class="pill ${e.side==='LONG'?'pass':'block'}" style="font-size:10.5px">${esc(e.side)}</span> <span style="font-size:11px;color:var(--dim)">${esc(e.mode)}</span></td>
+        <td class="numcol mono">${fmtNum(e.entry)} → ${fmtNum(e.exit)} <span style="color:var(--dim)">(SL ${fmtNum(e.stop)})</span></td>
+        <td class="numcol mono">${esc(e.qty)}</td>
+        <td class="numcol mono" style="color:${pos?'var(--li)':'var(--co)'}"><b>${pos?'+':''}${fmtUSD(e.pnl_usd)}</b></td>
+        <td class="numcol mono" style="color:${Number(e.r_multiple)>=0?'var(--li)':'var(--co)'}"><b>${Number(e.r_multiple)>=0?'+':''}${Number(e.r_multiple).toFixed(2)}R</b></td>
+        <td>${esc(e.setup||'')}${e.note?`<div style="font-size:11px;color:var(--dim)">${esc(e.note)}</div>`:''}</td>
+        <td class="numcol"><button type="button" class="btn-ghost" data-del-j="${esc(e.id)}" style="min-height:28px;padding:0 8px;font-size:12px;color:var(--co)">ลบ</button></td>
+      </tr>`;
+    }).join('');
+  }
+  requestAnimationFrame(drawJournalChart);
+}
+
+async function loadJournal(){
+  const params=new URLSearchParams();
+  if(journalFilter.startsWith('broker:'))params.set('broker',journalFilter.slice(7));
+  else if(journalFilter.startsWith('room:'))params.set('room',journalFilter.slice(5));
+  try{
+    const res=await fetch('/api/journal'+(params.toString()?'?'+params.toString():''));
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    const d=await res.json();
+    journalEntries=d.entries||[];
+    journalStats=d.stats||journalStats;
+    journalLoaded=true;
+    renderJournal();
+  }catch(err){
+    document.getElementById('j-msg').textContent='โหลด Journal ไม่สำเร็จ: '+err.message;
+  }
+}
+
+document.getElementById('j-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const msg=document.getElementById('j-msg');
+  msg.textContent='กำลังบันทึก...';
+  const payload={
+    date:document.getElementById('j-date').value,
+    room:document.getElementById('j-room').value,
+    broker:document.getElementById('j-broker').value.trim()||'Webull',
+    mode:document.getElementById('j-mode').value,
+    symbol:document.getElementById('j-sym').value.trim().toUpperCase(),
+    side:document.getElementById('j-side').value,
+    entry:Number(document.getElementById('j-entry').value),
+    stop:Number(document.getElementById('j-stop').value),
+    exit:Number(document.getElementById('j-exit').value),
+    qty:Number(document.getElementById('j-qty').value),
+    setup:document.getElementById('j-setup').value.trim(),
+    note:document.getElementById('j-note').value.trim(),
+  };
+  try{
+    const res=await fetch('/api/journal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const d=await res.json();
+    if(!res.ok)throw new Error(d.error||'HTTP '+res.status);
+    msg.textContent=`บันทึก ${d.entry.symbol} (${d.entry.r_multiple>=0?'+':''}${d.entry.r_multiple}R) เรียบร้อยแล้ว`;
+    document.getElementById('j-sym').value='';document.getElementById('j-entry').value='';document.getElementById('j-stop').value='';
+    document.getElementById('j-exit').value='';document.getElementById('j-qty').value='';document.getElementById('j-setup').value='';document.getElementById('j-note').value='';
+    updateJournalPreview();
+    await loadJournal();
+  }catch(err){
+    msg.textContent='บันทึกไม่สำเร็จ: '+err.message;
+  }
+});
+
+document.getElementById('j-tbl').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-del-j]');if(!b)return;
+  try{
+    const res=await fetch('/api/journal?id='+encodeURIComponent(b.dataset.delJ),{method:'DELETE'});
+    if(!res.ok)throw new Error('HTTP '+res.status);
+    await loadJournal();
+  }catch(err){document.getElementById('j-msg').textContent='ลบไม่สำเร็จ: '+err.message;}
+});
+
+document.getElementById('j-filters').addEventListener('click',e=>{
+  const b=e.target.closest('[data-jf]');if(!b)return;
+  journalFilter=b.dataset.jf;
+  document.querySelectorAll('#j-filters .chip').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));
+  loadJournal();
+});
+
+document.getElementById('j-export').addEventListener('click',()=>{
+  if(!journalEntries.length){document.getElementById('j-msg').textContent='ยังไม่มีข้อมูลให้ Export';return;}
+  const cols=['date','room','broker','mode','symbol','side','entry','stop','exit','qty','risk_usd','pnl_usd','r_multiple','setup','note'];
+  const csv=[cols.join(','),...journalEntries.map(r=>cols.map(c=>`"${String(r[c]??'').replace(/"/g,'""')}"`).join(','))].join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='day-trader-journal.csv';a.click();URL.revokeObjectURL(a.href);
+});
+addEventListener('resize',()=>{if((location.hash||'')==='#planner'){renderPlanner();drawJournalChart();}});
 
 /* ===================== LIVE 11-SKILL ANALYZER ===================== */
 let currentData=null;
@@ -1841,10 +2349,10 @@ ro.observe(svg);ro.observe(tmSvg);
 const stockSections=['analyze','scan','flow','skills','cmds','safe'];
 function route(){
   const h=(location.hash||'#home').slice(1);
-  const v=['home','stocks','directory','bitcoin','gold'].includes(h)?h:(stockSections.includes(h)?'stocks':'home');
+  const v=['home','stocks','directory','bitcoin','gold','planner'].includes(h)?h:(stockSections.includes(h)?'stocks':'home');
   document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
   document.querySelectorAll('nav a.navlink').forEach(a=>a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
-  if(['home','stocks','directory','bitcoin','gold'].includes(h)){
+  if(['home','stocks','directory','bitcoin','gold','planner'].includes(h)){
     scrollTo(0,0);
   }else if(stockSections.includes(h)){
     requestAnimationFrame(()=>{const el=document.getElementById(h);if(el)el.scrollIntoView({behavior:'smooth'})});
@@ -1853,6 +2361,11 @@ function route(){
   if(v==='bitcoin'||v==='gold'){
     if(!roomLoaded[v])loadRoom(v);
     else if(roomData[v])requestAnimationFrame(()=>drawRoomCharts(v,roomData[v].analysis));
+  }
+  if(v==='planner'){
+    requestAnimationFrame(()=>renderPlanner());
+    if(!journalLoaded)loadJournal();
+    else requestAnimationFrame(drawJournalChart);
   }
   if(v==='stocks'){
     if(!lastLoadedSym)runAnalysis(inSym.value||'TSLA');
