@@ -878,6 +878,21 @@ function roomHTML(k,live){
   const secList=(k==='bitcoin'?whaleData?.strategy_sec?.filings:whaleData?.gld_sec?.filings)||[];
   const secBlock=secList.length?`<div class="glass" style="margin-top:16px;padding:16px"><h3>เอกสาร SEC EDGAR ล่าสุด (${esc(k==='bitcoin'?'Strategy / MSTR':'SPDR Gold Trust / GLD')})</h3><ul class="sklist" style="margin-top:10px">${secList.slice(0,4).map(f=>`<li><a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.form)} · ยื่นวันที่ ${esc(f.filed)}</a><span class="sub">${esc(f.description)} · ${esc(f.accession)}</span></li>`).join('')}</ul></div>`:'';
 
+  /* Compute order ticket preview from REAL live price (never stale 96,400 / 2,612) */
+  let liveOrders=R.orders;
+  if(k==='bitcoin'&&anData?.btc?.price){
+    const p=Number(anData.btc.price),stp=+(p*0.985).toFixed(2),tgt=+(p*1.015).toFixed(2),clStp=+(p*1.015).toFixed(2);
+    liveOrders=[
+      ['แผน Paper: ซื้อ 0.02 BTCUSD',`อ้างอิงราคาตลาดจริง ${fmtUSD(p)} · Stop -1.5% (${fmtUSD(stp)}) · Target +1.5% (${fmtUSD(tgt)}) · ยังไม่ส่งจนกว่าพิมพ์ yes`],
+      ['แผน Paper: ปิดสถานะ 0.02 BTCUSD (เมื่อวาฬยืนยัน)',`ราคาตลาดจริง ${fmtUSD(p)} · ป้องกันความเสี่ยงที่ ${fmtUSD(clStp)} · รอคุณพิมพ์ yes เสมอ`]
+    ];
+  }else if(k==='gold'&&anData?.gold?.price){
+    const p=Number(anData.gold.price),stp=+(p*0.992).toFixed(2),tgt=+(p*1.008).toFixed(2);
+    liveOrders=[
+      ['แผน Paper: ซื้อ 0.10 lot XAUUSD',`อ้างอิงราคาตลาดจริง ${fmtUSD(p)} · Stop -0.8% (${fmtUSD(stp)}) · Target +0.8% (${fmtUSD(tgt)}) · ยังไม่ส่งจนกว่าพิมพ์ yes`]
+    ];
+  }
+
   return `<header class="band hero"><div class="wrap" style="display:block">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
       <div>
@@ -899,7 +914,7 @@ function roomHTML(k,live){
   </div></header>
   <section class="band"><div class="wrap"><h2>แจ้งเตือนวาฬ / สถาบัน (แทน Pelosi)</h2><p class="lead">${esc(R.whale[1])}</p><ol class="feed" style="margin-top:16px">${alertItems}</ol>${secBlock}</div></section>
   <section class="band section-alt"><div class="wrap"><h2>แผง Analyst เฉพาะสินทรัพย์ (แทน Earnings Analyst)</h2><div class="panels">${panels}</div></div></section>
-  <section class="band"><div class="wrap"><h2>ออเดอร์รอคุณตอบ yes (ตัวอย่าง Paper Trading)</h2><p class="lead">ผ่าน /trader-risk แล้ว แต่ยังไม่ส่ง ต้องพิมพ์ yes ในแชตก่อนเสมอ</p><div class="orders">${R.orders.map(o=>`<div class="order glass"><strong>${esc(o[0])}</strong><span class="w">รอ yes</span><span class="s">${esc(o[1])}</span></div>`).join('')}</div></div></section>`;
+  <section class="band"><div class="wrap"><h2>แผนออเดอร์ Paper Trading (อ้างอิงราคาตลาดจริง · รอตอบ yes)</h2><p class="lead">คำนวณจากราคาตลาดจริงล่าสุด · ผ่าน /trader-risk แล้วเท่านั้น และไม่ส่งจนกว่าคุณพิมพ์ yes</p><div class="orders">${liveOrders.map(o=>`<div class="order glass"><strong>${esc(o[0])}</strong><span class="w">รอ yes</span><span class="s">${esc(o[1])}</span></div>`).join('')}</div></div></section>`;
 }
 async function loadRoom(k){
   const el=document.getElementById('v-'+k);
