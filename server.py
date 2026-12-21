@@ -247,6 +247,8 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
         base_cfg["fractional"] = bool(fractional)
     if broker_override:
         base_cfg["broker"] = broker_override
+    else:
+        base_cfg["broker"] = os.environ.get("HOMEROOM_US_BROKER", "webull")
 
     # Lookup company name from universe
     company_name = symbol
