@@ -45,6 +45,7 @@ UNIVERSE_FILE = TRADER_DIR / "universe.txt"
 HOMEROOM_HTML = ROOT / "Homeroom.html"
 SEC_UA = os.environ.get("SEC_USER_AGENT", "DayTraderHomeroom research@example.com")
 NY = ZoneInfo("America/New_York")
+ICT = ZoneInfo("Asia/Bangkok")
 
 PORT = int(os.environ.get("HOMEROOM_PORT", "8765"))
 
@@ -112,8 +113,8 @@ def load_universe():
         return rows
 
 
-def run_skill(rel_script, args, timeout=35):
-    cmd = [sys.executable, str(SKILL_REPO / rel_script), *args]
+def run_skill(rel_script, args, timeout=35, repo=None):
+    cmd = [sys.executable, str((repo or SKILL_REPO) / rel_script), *args]
     t0 = time.monotonic()
     try:
         p = subprocess.run(
@@ -166,6 +167,7 @@ def fetch_intraday_candles(symbol):
             dt = datetime.fromtimestamp(ts, tz=NY)
             bar = {
                 "t": dt.strftime("%H:%M"),
+                "t_ict": dt.astimezone(ICT).strftime("%H:%M"),
                 "d": dt.strftime("%Y-%m-%d"),
                 "o": round(float(o), 2),
                 "h": round(float(h), 2),
@@ -223,22 +225,26 @@ def _norm_stop(s):
     return f"pct:{m.group(1)}" if m else s
 
 
-def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", target_rule="1R", replays=10000, fractional=None, broker_override=None):
+def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", target_rule="1R", replays=10000, fractional=None, broker_override=None, repo=None, force_refresh=False):
     symbol = re.sub(r"[^A-Z0-9.\-=]", "", symbol.upper())
     if not symbol or len(symbol) > 12:
         return {"error": "invalid symbol"}
     stop_rule = _norm_stop(stop_rule)
+    active_repo = repo or SKILL_REPO
+    is_24h = symbol.endswith("-USD") or symbol.endswith("=F")
+    ttl = 25 if is_24h else 180
 
-    cache_key = (symbol, round(budget, 2), round(max_loss, 2), stop_rule, target_rule, int(replays), fractional, broker_override)
-    with _ANALYZE_LOCK:
-        cached = _ANALYZE_CACHE.get(cache_key)
-        if cached and time.time() - cached[0] < 180:
-            return cached[1]
+    cache_key = (str(active_repo), symbol, round(budget, 2), round(max_loss, 2), stop_rule, target_rule, int(replays), fractional, broker_override)
+    if not force_refresh:
+        with _ANALYZE_LOCK:
+            cached = _ANALYZE_CACHE.get(cache_key)
+            if cached and time.time() - cached[0] < ttl:
+                return cached[1]
 
     t_start = time.monotonic()
 
-    # Base config copied from original trader-budget/config.example.json
-    base_cfg = json.loads((SKILL_REPO / "trader-budget/config.example.json").read_text(encoding="utf-8"))
+    # Base config copied from active repo's trader-budget/config.example.json
+    base_cfg = json.loads((active_repo / "trader-budget/config.example.json").read_text(encoding="utf-8"))
     base_cfg["budget"] = float(budget)
     base_cfg["max_loss_per_trade_usd"] = float(max_loss)
     base_cfg["paper"] = True  # always enforce paper trading default
@@ -269,12 +275,12 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
 
         # Run independent skills in parallel
         with ThreadPoolExecutor(max_workers=6) as ex:
-            fut_clock = ex.submit(run_skill, "trader-alerts/alerts.py", ["clock", "--json"], 15)
-            fut_quote = ex.submit(run_skill, "trader-alerts/alerts.py", ["quote", symbol, "--json"], 15)
+            fut_clock = ex.submit(run_skill, "trader-alerts/alerts.py", ["clock", "--json"], 15, active_repo)
+            fut_quote = ex.submit(run_skill, "trader-alerts/alerts.py", ["quote", symbol, "--json"], 15, active_repo)
             fut_candles = ex.submit(fetch_intraday_candles, symbol)
-            fut_scanner = ex.submit(run_skill, "trader-scanner/scan.py", ["daily", "--symbols", symbol, "--no-write", "--json"], 25)
-            fut_news = ex.submit(run_skill, "trader-news/news.py", ["--tickers", symbol, "--hours", "72", "--no-sec", "--dry-run", "--json"], 25)
-            fut_analyst = ex.submit(run_skill, "trader-analyst/facts.py", [symbol, "--quarters", "4", "--user-agent", SEC_UA, "--json"], 25) if not broker_override else None
+            fut_scanner = ex.submit(run_skill, "trader-scanner/scan.py", ["daily", "--symbols", symbol, "--no-write", "--json"], 25, active_repo)
+            fut_news = ex.submit(run_skill, "trader-news/news.py", ["--tickers", symbol, "--hours", "72", "--no-sec", "--dry-run", "--json"], 25, active_repo)
+            fut_analyst = ex.submit(run_skill, "trader-analyst/facts.py", [symbol, "--quarters", "4", "--user-agent", SEC_UA, "--json"], 25, active_repo) if not broker_override else None
             fut_pelosi = ex.submit(get_pelosi_filings) if not broker_override else None
 
             clock_res = fut_clock.result()
@@ -309,6 +315,7 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                 "trader-entry/entry.py",
                 ["check", symbol, "--setup", "orb", "--now", now_ny_str, "--config", str(cfg_path), "--write", str(entry_path), "--json"],
                 timeout=25,
+                repo=active_repo,
             )
 
             entry_data = entry_res.get("data") or {}
@@ -343,7 +350,7 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                     if or_hi and or_lo:
                         exit_args.extend(["--or-high", f"{float(or_hi):.2f}", "--or-low", f"{float(or_lo):.2f}"])
 
-            exit_res = run_skill("trader-exit/exit.py", exit_args, timeout=20)
+            exit_res = run_skill("trader-exit/exit.py", exit_args, timeout=20, repo=active_repo)
 
             # Time Machine + Budget + Risk + Broker + Alerts (when plan exists)
             if plan_path.exists():
@@ -357,6 +364,7 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                     "trader-timemachine/timemachine.py",
                     ["run", "--plan", str(plan_path), "--replays", str(int(replays)), "--seed", "19", "--write", str(replay_path), "--json"],
                     timeout=35,
+                    repo=active_repo,
                 )
                 # Trim huge raw trades list if very large, keep bands & summary intact
                 if tm_res["ok"] and isinstance(tm_res["data"], dict):
@@ -368,17 +376,20 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                     "trader-budget/size.py",
                     ["--plan", str(plan_path), "--config", str(cfg_path), "--now", risk_now_str, "--write", str(orders_path), "--json"],
                     timeout=15,
+                    repo=active_repo,
                 )
                 if orders_path.exists():
                     risk_res = run_skill(
                         "trader-risk/check.py",
                         ["--orders", str(orders_path), "--config", str(cfg_path), "--now", risk_now_str, "--out", str(risk_path), "--json"],
                         timeout=15,
+                        repo=active_repo,
                     )
                     broker_res = run_skill(
                         "trader-broker/ticket.py",
                         ["show", "--orders", str(orders_path), "--config", str(cfg_path), "--risk", str(risk_path), "--now", risk_now_str, "--json"],
                         timeout=15,
+                        repo=active_repo,
                     )
                 else:
                     risk_res = {"ok": False, "data": None, "error": "no order generated"}
@@ -388,6 +399,7 @@ def analyze_symbol(symbol, budget=5000.0, max_loss=50.0, stop_rule="or-mid", tar
                     "trader-alerts/alerts.py",
                     ["add", "--from-plan", "--plan", str(plan_path), "--config", str(cfg_path), "--rules", str(alerts_rules_path), "--state", str(alerts_state_path)],
                     timeout=15,
+                    repo=active_repo,
                 )
                 alerts_rules = []
                 if alerts_rules_path.exists():
@@ -534,10 +546,12 @@ class HomeroomHandler(BaseHTTPRequestHandler):
             room = (qs.get("room", [""])[0]).strip().lower()
             if room not in ("bitcoin", "gold"):
                 return self._send_json({"error": "invalid room"}, status=400)
-            with _ROOM_LOCK:
-                cached = _ROOM_CACHE.get(room)
-                if cached and time.time() - cached[0] < 120:
-                    return self._send_json(cached[1])
+            force_refresh = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
+            if not force_refresh:
+                with _ROOM_LOCK:
+                    cached = _ROOM_CACHE.get(room)
+                    if cached and time.time() - cached[0] < 25:
+                        return self._send_json(cached[1])
             repo = BTC_REPO if room == "bitcoin" else GOLD_REPO
             s_whale = "trader-whale/whale.py" if room == "bitcoin" else "trader-gold-whale/gold_whale.py"
             s_analyst = "trader-btc-analyst/btc_analyst.py" if room == "bitcoin" else "trader-gold-analyst/gold_analyst.py"
@@ -551,7 +565,19 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 fw = ex.submit(_exec, s_whale, ["--user-agent", SEC_UA, "--json"])
                 fa = ex.submit(_exec, s_analyst, ["--json"])
                 sym = "BTC-USD" if room == "bitcoin" else "GC=F"
-                f9 = ex.submit(analyze_symbol, sym, 5000.0, 50.0, "pct:1.5" if room == "bitcoin" else "pct:1", "1R", 10000, True, "icmarkets-ctrader")
+                f9 = ex.submit(
+                    analyze_symbol,
+                    sym,
+                    5000.0,
+                    50.0,
+                    "pct:1.5" if room == "bitcoin" else "pct:1",
+                    "1R",
+                    10000,
+                    True,
+                    "icmarkets-ctrader",
+                    repo,
+                    force_refresh,
+                )
                 payload = {
                     "room": room,
                     "symbol": sym,
@@ -576,12 +602,13 @@ class HomeroomHandler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "invalid numeric parameter"}, status=400)
             stop_rule = qs.get("stop", ["or-mid"])[0]
             target_rule = qs.get("target", ["1R"])[0]
+            force_refresh = qs.get("refresh", ["0"])[0] in ("1", "true", "yes")
             if stop_rule not in ("or-mid", "or-low", "1%", "2%", "3%"):
                 stop_rule = "or-mid"
             if target_rule not in ("1R", "1.5R", "2R", "3R"):
                 target_rule = "1R"
             replays = min(10000, max(1000, replays))
-            data = analyze_symbol(symbol, budget=budget, max_loss=max_loss, stop_rule=stop_rule, target_rule=target_rule, replays=replays)
+            data = analyze_symbol(symbol, budget=budget, max_loss=max_loss, stop_rule=stop_rule, target_rule=target_rule, replays=replays, force_refresh=force_refresh)
             return self._send_json(data, status=400 if "error" in data else 200)
 
         self.send_error(404, "Not found")
