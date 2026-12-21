@@ -69,20 +69,43 @@ PLIST
 cat <<'LAUNCHER' > "${APP_DIR}/Contents/MacOS/launch"
 #!/usr/bin/env bash
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
-BASE="${HOME}/DayTraderHomeroom/day-trader-homeroom"
+INSTALL_BASE="${HOME}/DayTraderHomeroom"
+BASE="${INSTALL_BASE}/day-trader-homeroom"
 PORT="${HOMEROOM_PORT:-8765}"
-URL="http://127.0.0.1:${PORT}/#stocks"
 LOG="${BASE}/homeroom.log"
 
+# Auto-update all repos from GitHub on every launch (safe offline fallback)
+UPDATED=0
+for repo in day-trader-homeroom day-trader-bitcoin day-trader-gold-cfd day-trader-skill; do
+  target="${INSTALL_BASE}/${repo}"
+  if [ -d "${target}/.git" ]; then
+    OLD_REV="$(git -C "$target" rev-parse HEAD 2>/dev/null || true)"
+    git -C "$target" pull --ff-only >>"$LOG" 2>&1 || true
+    NEW_REV="$(git -C "$target" rev-parse HEAD 2>/dev/null || true)"
+    if [ -n "$OLD_REV" ] && [ -n "$NEW_REV" ] && [ "$OLD_REV" != "$NEW_REV" ]; then
+      UPDATED=1
+    fi
+  fi
+done
+
+# Restart local server if new code was pulled so updated server.py & UI take effect immediately
+if [ "$UPDATED" -eq 1 ]; then
+  pkill -f "day-trader-homeroom/server.py" >/dev/null 2>&1 || true
+  sleep 0.4
+fi
+
 if ! curl -sf "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
-  nohup python3 "${BASE}/server.py" >"$LOG" 2>&1 &
-  for _ in $(seq 1 30); do
+  nohup python3 "${BASE}/server.py" >>"$LOG" 2>&1 &
+  for _ in $(seq 1 40); do
     if curl -sf "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1; then
       break
     fi
     sleep 0.25
   done
 fi
+
+REV="$(git -C "$BASE" rev-parse --short HEAD 2>/dev/null || date +%s)"
+URL="http://127.0.0.1:${PORT}/?v=${REV}#directory"
 
 if [ -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" ]; then
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --app="$URL" >/dev/null 2>&1 &
